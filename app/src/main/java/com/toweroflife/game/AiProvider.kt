@@ -72,9 +72,9 @@ class AiProvider(context:Context) {
    append("\nПерсонаж: ").append(state.player.name).append(", класс: ").append(state.player.className).append(", уровень: ").append(state.player.level).append(".")
    state.enemy?.let{append("\nПротивник: ").append(it.name).append(", здоровье ").append(it.health).append("/").append(it.maxHealth).append(".")}
    append("\nИгровое время: ").append(state.worldMinutes).append(" минут.")
-   append("\nХарактеристики: сила ").append(state.player.strength).append(", ловкость ").append(state.player.agility).append(", выносливость ").append(state.player.vitality).append(", интеллект ").append(state.player.intelligence).append(", восприятие ").append(state.player.perception).append(", воля ").append(state.player.willpower).append(".")
+   append("\nХарактеристики: сила ").append(state.player.stats.strength).append(", ловкость ").append(state.player.stats.agility).append(", выносливость ").append(state.player.stats.vitality).append(", интеллект ").append(state.player.stats.intelligence).append(", восприятие ").append(state.player.stats.perception).append(", воля ").append(state.player.stats.willpower).append(".")
    append("\nПрофессия и биография: ").append(state.player.profession).append(". ").append(state.player.biography)
-   append("\nИнвентарь: ").append(state.inventory.joinToString { it.name + " x" + it.quantity })
+   append("\nЗолото: ").append(state.player.gold).append(".\nИнвентарь: ").append(state.inventory.joinToString { it.name + " x" + it.quantity })
    append("\nФлаги состояния: ").append(state.flags.joinToString { it.key + "=" + it.value })
    append("\nЗадания: ").append(state.quests.joinToString { it.title + " [" + it.status + "]" })
    append("\nNPC рядом: ").append(state.npcs.filter { it.locationId == state.player.locationId }.joinToString { it.name + " — " + it.role + "; отношение: " + it.relation + "; " + it.description })
