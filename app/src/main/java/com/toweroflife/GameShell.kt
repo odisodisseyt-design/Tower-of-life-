@@ -185,6 +185,11 @@ fun GameShell(storage:GameStorage,initial:GameState,export:(String)->Unit,openUr
   val raw=command.trim()
   command=""
   if(raw.isBlank() || aiNarrating) return
+  if(!aiProvider.hasApiKey() || aiModel.isBlank() || aiEndpoint.isBlank()) {
+   notice="Башня существует только через ИИ. Сначала подключи провайдера и сохрани API-ключ в разделе «Ещё → Настройки ИИ»."
+   tab="settings"
+   return
+  }
   val endConversation=raw.lowercase() in listOf("уйти","пока","до свидания","закончить разговор","завершить разговор","отойти")
   val speakerId=activeConversationNpcId
   if(speakerId!=null && endConversation) {
@@ -198,12 +203,12 @@ fun GameShell(storage:GameStorage,initial:GameState,export:(String)->Unit,openUr
    conversationHistory=history
    val npc=state.npcs.firstOrNull{it.id==speakerId}
    requestAiNarration(state,"Ответь на реплику игрока: "+raw,
-    "Игрок продолжает разговор с "+(npc?.name?:"NPC")+". Никаких действий в игровом мире не выполняется.",speakerId,history)
+    "Игрок продолжает разговор с "+(npc?.name?:"NPC")+". Это живая ролевая беседа. Учитывай характер и историю.",speakerId,history)
    return
   }
-  val parsed=GameCommandParser.parse(raw,state)
-  if(parsed.action!=null) act(parsed.action,raw)
-  else if(parsed.response!=null) notice=parsed.response
+  // Свободный ввод всегда отправляется ИИ-мастеру, без локального словарного фильтра.
+  requestAiNarration(state,raw,
+   "Свободный ход игрока. Самостоятельно интерпретируй намерение, окружение и правдоподобные последствия в рамках известного мира. Не требуй формулировок из меню и не отвечай списком поддерживаемых команд.")
  }
  Column(Modifier.fillMaxSize().background(Color(0xFF0B1018))) {
   if(tab!="create" && tab!="home") {
