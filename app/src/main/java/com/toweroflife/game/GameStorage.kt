@@ -28,5 +28,5 @@ class GameStorage(context:Context):SQLiteOpenHelper(context,"tower_of_life.db",n
  }
  fun delete(id:String) { writableDatabase.delete("saves","slot_id=?",arrayOf(id)) }
  fun exportJson(id:String):String?=readableDatabase.rawQuery("SELECT payload FROM saves WHERE slot_id=?",arrayOf(id)).use { if(it.moveToFirst())it.getString(0) else null }
- fun importJson(id:String,json:String):Boolean=runCatching { val s=gson.fromJson(json,GameState::class.java).copy(saveId=id);save(s,"Импортированное сохранение") }.isSuccess
+ fun importJson(id:String,json:String):Boolean=runCatching {\n  require(json.length<=5_000_000)\n  val parsed=gson.fromJson(json,GameState::class.java) ?: return false\n  require(parsed.player.name.isNotBlank())\n  require(parsed.locations.isNotEmpty())\n  require(parsed.inventory.size<=500)\n  require(parsed.journal.size<=10_000)\n  save(parsed.copy(saveId=id),"Импортированное сохранение")\n }.isSuccess
 }
