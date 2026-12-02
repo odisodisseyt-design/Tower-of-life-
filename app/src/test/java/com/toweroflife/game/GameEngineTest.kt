@@ -135,4 +135,13 @@ class GameEngineTest {
   assertTrue(player.skills.isEmpty())
  }
 
+ @Test fun untreatedBleedingCanCausePermanentDeathOverTime() {
+  val body=BodyState(injuries=listOf(BodyInjury("bleed","torso","Рана",30,"Глубокая рана",10)))
+  val wounded=fresh().copy(player=fresh().player.copy(health=5,body=body))
+  val result=GameEngine.perform(wounded,GameAction.Wait)
+  assertEquals(0,result.state.player.health)
+  assertFalse(result.state.player.alive)
+  assertTrue(result.state.gameOver)
+ }
+
 }
