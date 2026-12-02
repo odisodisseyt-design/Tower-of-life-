@@ -34,9 +34,13 @@ object WorldSeed {
     val locations=listOf(
         Location("road_ravenholm","Старая дорога","Окрестности Равенхольма","Каменная дорога между холмами. В грязи видны следы повозки и глубокие отпечатки когтей.",listOf("ravenholm_gate","forest_edge","old_quarry"),1),
         Location("ravenholm_gate","Ворота Равенхольма","Империя Арден","Каменные стены приграничного города. Стража внимательно следит за незнакомцами.",listOf("road_ravenholm","market_square","guild_hall"),0,true),
-        Location("market_square","Рыночная площадь","Равенхольм","Шумный рынок. Пахнет хлебом, дымом и пряностями.",listOf("ravenholm_gate","inn","forge","apothecary")),
+        Location("market_square","Рыночная площадь","Равенхольм","Шумный рынок. Пахнет хлебом, дымом и пряностями.",listOf("ravenholm_gate","inn","forge","apothecary","temple","healer_house")),
         Location("inn","Таверна «Медный ворон»","Равенхольм","Низкие балки потемнели от дыма. Здесь можно поесть, отдохнуть и услышать слухи.",listOf("market_square"),0,true),
         Location("guild_hall","Гильдия искателей","Равенхольм","Доска объявлений, карты окрестностей и столы для переговоров.",listOf("ravenholm_gate"),0,true),
+        Location("administration","Администрация","Равенхольм","Небольшое каменное здание, где ведут записи о жителях, торговле и происшествиях.",listOf("ravenholm_gate"),0,true),
+        Location("barracks","Казармы гарнизона","Равенхольм","Военный двор, оружейная и комнаты стражников. Здесь всегда пахнет кожей и оружейным маслом.",listOf("ravenholm_gate"),0,true),
+        Location("temple","Храм Семи Светочей","Равенхольм","Старый храм, где помогают путникам и хранят местные летописи.",listOf("market_square"),0,true),
+        Location("healer_house","Дом лекаря","Равенхольм","Чистая комната с травяными настоями и перевязочными материалами.",listOf("market_square","inn"),0,true),
         Location("forge","Кузница","Равенхольм","Жар горна освещает инструменты и заготовки.",listOf("market_square")),
         Location("apothecary","Алхимическая лавка","Равенхольм","Полки заставлены склянками, травами и порошками.",listOf("market_square")),
         Location("forest_edge","Кромка приграничного леса","Окрестности","Под кронами сумрачно даже днём. Между деревьями кто-то движется.",listOf("road_ravenholm","deep_forest"),2),
@@ -52,7 +56,11 @@ object WorldSeed {
         Npc("doran","Доран","Кузнец","forge","Дварф с обожжёнными руками.","«Покажи инструмент. По разговору металл не чинят». ",schedule=mapOf("morning" to "forge","afternoon" to "forge","evening" to "inn"),factionId="craftsmen"),
         Npc("vessa","Весса","Алхимик","apothecary","Эльфийка с чернильными пятнами на пальцах.","«Не нюхай открытые склянки». ",schedule=mapOf("morning" to "apothecary","afternoon" to "apothecary","evening" to "inn"),factionId="craftsmen"),
         Npc("iona","Иона","Лекарь","inn","Спокойная женщина с внимательным взглядом.","«Сядь. Покажи, где болит». ",schedule=mapOf("morning" to "inn","afternoon" to "inn","evening" to "inn"),factionId="independent"),
-        Npc("ren","Рен","Следопыт","guild_hall","Молчаливый молодой человек с луком.","«На старой дороге сегодня были свежие следы». ",schedule=mapOf("morning" to "guild_hall","afternoon" to "forest_edge","evening" to "inn"),factionId="seekers_guild")
+        Npc("ren","Рен","Следопыт","guild_hall","Молчаливый молодой человек с луком.","«На старой дороге сегодня были свежие следы». ",schedule=mapOf("morning" to "guild_hall","afternoon" to "forest_edge","evening" to "inn"),factionId="seekers_guild"),
+        Npc("oren","Отец Орен","Жрец","temple","Пожилой служитель с тихим голосом и добрыми глазами.","«Башня испытывает не только силу. Иногда важнее то, что человек несёт внутри». ",schedule=mapOf("morning" to "temple","afternoon" to "temple","evening" to "temple"),factionId="independent"),
+        Npc("elara","Элара","Городской писарь","administration","Молодая женщина с аккуратно собранными волосами и стопкой бумаг.","«Если хочешь, чтобы город тебя признал, придётся начать с записи». ",schedule=mapOf("morning" to "administration","afternoon" to "administration","evening" to "inn"),factionId="arden_guard"),
+        Npc("hald","Хальд","Капитан гарнизона","barracks","Высокий мужчина с выправкой ветерана и тяжёлым взглядом.","«В городе порядок держится не сам по себе. Чем могу помочь?». ",schedule=mapOf("morning" to "barracks","afternoon" to "barracks","evening" to "barracks"),factionId="arden_guard"),
+        Npc("mira","Мира","Лекарь","healer_house","Опытная целительница, привыкшая работать быстро и без лишних вопросов.","«Сначала осмотр. Потом решим, насколько всё плохо». ",schedule=mapOf("morning" to "healer_house","afternoon" to "healer_house","evening" to "inn"),factionId="independent")
     )
     val factions=listOf(
         Faction("arden_guard","Гарнизон Ардена","Стража Равенхольма поддерживает порядок и защищает дорогу."),
