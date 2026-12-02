@@ -156,13 +156,13 @@ fun GameShell(storage:GameStorage,initial:GameState,export:(String)->Unit) {
        Text(item.description,color=Color(0xFF9EADBE),fontSize=12.sp)
        if(item.equipped)Text("ЭКИПИРОВАНО",color=Color(0xFF8DAE91),fontSize=10.sp)
        if(item.category=="weapon"||item.category=="armor")GameButton("ЭКИПИРОВАТЬ"){act(GameAction.Equip(item.id))}
-       if(item.edible)GameButton("ИСПОЛЬЗОВАТЬ"){act(GameAction.Use(item.id))}
+       if(item.edible||item.healing>0)GameButton("ИСПОЛЬЗОВАТЬ"){act(GameAction.Use(item.id))}
        if(state.player.locationId=="market_square")GameButton("ПРОДАТЬ"){act(GameAction.Sell(item.id))}
       }
      }
      if(state.player.locationId=="market_square") {
       Text("ТОВАРЫ НА РЫНКЕ",color=Color(0xFFE2BD78),fontWeight=FontWeight.Bold)
-      WorldSeed.starterItems.filter{it.id=="bread"||it.id=="water"}.forEach{item->GameActionRow(item.name,item.value.toString()+" монеты"){act(GameAction.Buy(item.id))}}
+      (WorldSeed.starterItems+WorldSeed.marketItems).filter{it.id=="bread"||it.id=="water"||it.id=="cloth"||it.id=="bandage"||it.id=="torch"||it.id=="rope"}.forEach{item->GameActionRow(item.name,item.value.toString()+" монеты"){act(GameAction.Buy(item.id))}}
      }
     }
     "journal" -> {
