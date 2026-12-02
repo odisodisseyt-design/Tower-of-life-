@@ -248,6 +248,14 @@ object GameEngine {
  private fun levelUp(s:GameState):GameState {
   var exp=s.player.experience;var level=s.player.level;var points=s.player.unspentPoints
   while(exp>=level*100){exp-=level*100;level++;points+=2}
-  return s.copy(player=s.player.copy(level=level,experience=exp,unspentPoints=points,maxHealth=100+(level-1)*5,health=min(s.player.maxHealth+5,s.player.health+5)))
+  if(level==s.player.level) return s.copy(player=s.player.copy(experience=exp))
+  val newMaxHealth=100+(level-1)*5
+  return s.copy(player=s.player.copy(
+   level=level,
+   experience=exp,
+   unspentPoints=points,
+   maxHealth=newMaxHealth,
+   health=min(newMaxHealth,s.player.health+5*(level-s.player.level))
+  ))
  }
 }
