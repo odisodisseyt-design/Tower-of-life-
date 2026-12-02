@@ -38,6 +38,7 @@ jobs:
           gradle-version: "8.9"
 
       - name: Run regression tests
+        # AI game-master context and save-backed memory release v0.5.0
         run: gradle testDebugUnitTest
 
       - name: Run Android lint
