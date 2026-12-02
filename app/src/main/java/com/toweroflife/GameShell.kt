@@ -31,6 +31,9 @@ private data class AppRelease(val tag:String,val title:String,val notes:String,v
 fun GameShell(storage:GameStorage,initial:GameState,export:(String)->Unit,openUrl:(String)->Unit) {
  var state by remember { mutableStateOf(initial) }
  val context=LocalContext.current
+ var saveId by remember { mutableStateOf(initial.saveId) }
+ var tab by remember { mutableStateOf(if(state.flags.any{it.key=="character_created"})"home" else "create") }
+ var notice by remember { mutableStateOf("Твой путь только начинается.") }
  val importLauncher=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
   uri?.let { selected ->
    val json=runCatching { context.contentResolver.openInputStream(selected)?.bufferedReader()?.use { it.readText() } }.getOrNull()
@@ -40,9 +43,7 @@ fun GameShell(storage:GameStorage,initial:GameState,export:(String)->Unit,openUr
    } else notice="Не удалось импортировать файл: формат или данные сохранения повреждены."
   }
  }
- var saveId by remember { mutableStateOf(initial.saveId) }
- var tab by remember { mutableStateOf(if(state.flags.any{it.key=="character_created"})"home" else "create") }
- var notice by remember { mutableStateOf("Твой путь только начинается.") }
+
  var name by remember { mutableStateOf(state.player.name.takeUnless{it=="Путник"}?:"") }
  var gender by remember { mutableStateOf("Мужской") }
  var age by remember { mutableStateOf("25") }
