@@ -31,7 +31,7 @@ object AiProviderCatalog {
         AiProviderPreset("custom", "Свой OpenAI-compatible провайдер", "", "", note = "Укажи полный URL Chat Completions endpoint.")
     )
 
-    fun byId(id: String): AiProviderPreset = presets.firstOrNull { it.id == id } ?: presets.first()
+    fun byId(id: String): AiProviderPreset = presets.firstOrNull { it.id == id } ?: presets.last()
 
     /** Returns null when the key format does not uniquely identify a provider. */
     fun detect(key: String): AiProviderPreset? {
