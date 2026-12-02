@@ -68,4 +68,20 @@ class AiTurnValidatorTest {
         assertTrue(result is AiProposalResult.Rejected)
     }
 
+    @Test fun npcDeathIsPersistedAndCannotBeReversed() {
+        val original = GameState()
+        val dead = AiTurnValidator.apply(
+            original,
+            AiTurnProposal(npcConditions = listOf(AiNpcConditionDelta("marek", "dead")))
+        )
+        assertTrue(dead is AiProposalResult.Accepted)
+        val saved = (dead as AiProposalResult.Accepted).state
+        assertEquals("dead", saved.npcs.first { it.id == "marek" }.status)
+        val revive = AiTurnValidator.apply(
+            saved,
+            AiTurnProposal(npcConditions = listOf(AiNpcConditionDelta("marek", "healthy")))
+        )
+        assertTrue(revive is AiProposalResult.Rejected)
+    }
+
 }
