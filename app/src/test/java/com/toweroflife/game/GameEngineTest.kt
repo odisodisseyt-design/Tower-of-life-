@@ -54,6 +54,16 @@ class GameEngineTest {
   assertNull(a.state.enemy)
   assertTrue(a.state.flags.any{it.key=="beast_defeated"})
  }
+ @Test fun attackStylesTradeDamageForExposure() {
+  val base=fresh().copy(enemy=Enemy("test","Враг",100,100,12,0,0,0))
+  val careful=GameEngine.perform(base,GameAction.Attack("careful")).state
+  val heavy=GameEngine.perform(base,GameAction.Attack("heavy")).state
+  val quick=GameEngine.perform(base,GameAction.Attack("quick")).state
+  assertTrue(heavy.enemy!!.health < careful.enemy!!.health)
+  assertTrue(quick.enemy!!.health > careful.enemy!!.health)
+  assertTrue(heavy.player.health < careful.player.health)
+  assertTrue(quick.player.health > careful.player.health)
+ }
  @Test fun deadCharacterCannotActAgain() {
   val s=fresh().copy(player=fresh().player.copy(health=1),enemy=Enemy("test","Враг",50,50,100,0,0,0))
   val dead=GameEngine.perform(s,GameAction.Attack())
