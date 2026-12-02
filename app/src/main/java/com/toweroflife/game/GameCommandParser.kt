@@ -3,6 +3,18 @@ package com.toweroflife.game
 data class ParsedCommand(val action: GameAction? = null, val response: String? = null)
 
 object GameCommandParser {
+    private fun matchesPhrase(query: String, phrase: String): Boolean {
+        val normalized = phrase.lowercase().trim()
+        if (normalized.isBlank()) return false
+        if (query.contains(normalized)) return true
+        val queryWords = query.split(Regex("[^\\p{L}\\p{N}]+")).filter { it.length >= 4 }
+        val phraseWords = normalized.split(Regex("[^\\p{L}\\p{N}]+")).filter { it.length >= 4 }
+        return phraseWords.isNotEmpty() && phraseWords.all { word ->
+            val stem = word.take(minOf(5, word.length))
+            queryWords.any { it.startsWith(stem) }
+        }
+    }
+
     fun parse(input: String, state: GameState): ParsedCommand {
         val q = input.trim().lowercase()
         if (q.isBlank()) return ParsedCommand()
@@ -11,20 +23,18 @@ object GameCommandParser {
         val destination = here?.exits.orEmpty().mapNotNull { id ->
             state.locations.firstOrNull { it.id == id }
         }.firstOrNull { place ->
-            val name = place.name.lowercase()
-            q.contains(name) || q.contains(name.substringBefore(" ")) ||
-                q.contains(name.removePrefix("старые "))
+            matchesPhrase(q, place.name) || matchesPhrase(q, place.name.substringBefore(" "))
         }
         val npc = state.npcs.firstOrNull {
             it.locationId == state.player.locationId &&
-                (q.contains(it.name.lowercase()) || q.contains(it.role.lowercase()))
+                (matchesPhrase(q, it.name) || matchesPhrase(q, it.role))
         }
         val quest = state.quests.firstOrNull {
-            q.contains(it.title.lowercase()) || q.contains(it.id.lowercase())
+            matchesPhrase(q, it.title) || q.contains(it.id.lowercase())
         }
         val item = (state.inventory + WorldSeed.starterItems + WorldSeed.marketItems)
             .distinctBy { it.id }.firstOrNull {
-                q.contains(it.name.lowercase()) || q.contains(it.id.lowercase())
+                matchesPhrase(q, it.name) || q.contains(it.id.lowercase())
             }
         return when {
             q.contains("атак") || q.contains("удар") || q.contains("напад") ->
