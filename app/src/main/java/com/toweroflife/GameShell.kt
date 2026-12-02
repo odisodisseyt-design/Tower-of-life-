@@ -25,7 +25,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.util.UUID
 
-private const val INSTALLED_VERSION = "0.3.0"
+private const val INSTALLED_VERSION = "0.3.1"
 private data class AppRelease(val tag:String,val title:String,val notes:String,val page:String,val apk:String)
 
 @Composable
