@@ -64,7 +64,7 @@ fun GameShell(storage:GameStorage,initial:GameState,export:(String)->Unit,openUr
    val json=runCatching { context.contentResolver.openInputStream(selected)?.bufferedReader()?.use { it.readText() } }.getOrNull()
    val importedId="imported_"+UUID.randomUUID().toString()
    if(json!=null && storage.importJson(importedId,json)) {
-    storage.load(importedId)?.let { loaded -> state=loaded;saveId=loaded.saveId;context.getSharedPreferences("tower_save",0).edit().putString("last_slot",saveId).apply();tab=if(loaded.flags.any{it.key=="character_created"})"home" else "create";notice="Резервная копия успешно импортирована." }
+    storage.load(importedId)?.let { loaded -> state=loaded;saveId=loaded.saveId;activeConversationNpcId=null;conversationHistory=emptyList();context.getSharedPreferences("tower_save",0).edit().putString("last_slot",saveId).apply();tab=if(loaded.flags.any{it.key=="character_created"})"home" else "create";notice="Резервная копия успешно импортирована." }
    } else notice="Не удалось импортировать файл: формат или данные сохранения повреждены."
   }
  }
@@ -250,7 +250,10 @@ fun GameShell(storage:GameStorage,initial:GameState,export:(String)->Unit,openUr
       }
       Column(Modifier.align(Alignment.TopStart).fillMaxWidth().padding(horizontal=20.dp, vertical=18.dp)) {
        Text("ᛟ  БАШНЯ",color=Color(0xFFE7D1AC),fontWeight=FontWeight.Black,letterSpacing=3.sp,fontSize=15.sp)
-       Text("ЭЙДАР  ·  ПЕРВЫЙ ЭТАЖ                         01 / 100",color=Color(0xFFD4B989),fontSize=9.sp,letterSpacing=1.2.sp)
+       Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
+        Text("ЭЙДАР · ПЕРВЫЙ ЭТАЖ",color=Color(0xFFD4B989),fontSize=9.sp,letterSpacing=1.2.sp)
+        Text("01 / 100",color=Color(0xFFD4B989),fontSize=9.sp,letterSpacing=1.2.sp)
+       }
       }
       Column(Modifier.align(Alignment.BottomStart).padding(start=22.dp,end=22.dp,bottom=20.dp)) {
        Text(loc?.region?.uppercase()?: "НЕИЗВЕДАННЫЕ ЗЕМЛИ",color=Color(0xFFE2C99E),fontSize=9.sp,letterSpacing=2.sp,fontWeight=FontWeight.Bold)
@@ -428,7 +431,7 @@ fun GameShell(storage:GameStorage,initial:GameState,export:(String)->Unit,openUr
       GameCard {
        Text(slot.name,color=Color(0xFFF0E8D8),fontWeight=FontWeight.Bold)
        Text("Обновлено: "+java.text.SimpleDateFormat("dd.MM.yyyy HH:mm",java.util.Locale.getDefault()).format(java.util.Date(slot.updatedAt)),color=Color(0xFF9EADBE),fontSize=10.sp)
-       GameButton("ЗАГРУЗИТЬ") { storage.load(slot.id)?.let { loaded -> state=loaded;saveId=loaded.saveId;rememberActiveSave(saveId);tab=if(loaded.flags.any{it.key=="character_created"})"home" else "create";notice="Сохранение загружено." } }
+       GameButton("ЗАГРУЗИТЬ") { storage.load(slot.id)?.let { loaded -> state=loaded;saveId=loaded.saveId;activeConversationNpcId=null;conversationHistory=emptyList();rememberActiveSave(saveId);tab=if(loaded.flags.any{it.key=="character_created"})"home" else "create";notice="Сохранение загружено." } }
        if(slot.id!=state.saveId) TextButton(onClick={storage.delete(slot.id)}) { Text("Удалить слот",color=Color(0xFFE58E79)) }
       }
      }
