@@ -238,6 +238,10 @@ object AiTurnValidator {
         for (fact in proposal.worldFacts) {
             if (!fact.key.matches(Regex("ai_[a-zA-Z0-9_.-]{1,60}")) || fact.value.length > 300)
                 return AiProposalResult.Rejected("Недопустимый факт мира.")
+            val destroyedLocation = Regex("ai_location_([a-zA-Z0-9_-]+)_destroyed").matchEntire(fact.key)
+            if (destroyedLocation != null &&
+                (state.locations.none { it.id == destroyedLocation.groupValues[1] } || fact.value != "1"))
+                return AiProposalResult.Rejected("Разрушение должно ссылаться на существующую локацию и иметь подтверждённое значение.")
             flags = flags.filterNot { it.key == fact.key } + WorldFlag(fact.key, fact.value)
         }
 
