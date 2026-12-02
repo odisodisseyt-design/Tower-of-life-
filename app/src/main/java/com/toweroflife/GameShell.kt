@@ -232,7 +232,14 @@ fun GameShell(storage:GameStorage,initial:GameState,export:(String)->Unit,openUr
     "Игрок продолжает разговор с "+(npc?.name?:"NPC")+". Это живая ролевая беседа. Учитывай характер и историю.",speakerId,history)
    return
   }
-  // Свободный ввод всегда отправляется ИИ-мастеру, без локального словарного фильтра.
+  // Explicit combat intents use deterministic engine rules; other free-form actions remain open-ended.
+  if(state.enemy!=null) {
+   val parsed=GameCommandParser.parse(raw,state)
+   if(parsed.action is GameAction.Attack || parsed.action==GameAction.Flee) {
+    act(parsed.action,raw)
+    return
+   }
+  }
   requestAiNarration(state,raw,
    "Свободный ход игрока. Самостоятельно интерпретируй намерение, окружение и правдоподобные последствия в рамках известного мира. Не требуй формулировок из меню и не отвечай списком поддерживаемых команд.")
  }
