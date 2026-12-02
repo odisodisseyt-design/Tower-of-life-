@@ -197,7 +197,8 @@ object GameEngine {
    n=setFlag(n,"beast_defeated");n=setFlag(n,"defeated_"+p.locationId);if(e.lootItemId!=null)n=setFlag(n,"loot_"+p.locationId);n=levelUp(n)
    return ActionResult(log(n,"Победа","Противник повержен. Получено "+e.exp+" опыта и "+e.gold+" монет."),"Ты наносишь "+dealt+" урона и побеждаешь. +"+e.exp+" опыта, +"+e.gold+" монет.")
   }
-  val taken=max(1,e.attack-p.stats.vitality/3-(armor?.defense?:0))
+  val exposed=when(style){"heavy"->2;"quick"->-2;else->0}
+  val taken=max(1,e.attack-p.stats.vitality/3-(armor?.defense?:0)+exposed)
   val hp=max(0,p.health-taken)
   var n=s.copy(enemy=e.copy(health=remaining),player=wound(train(p.copy(health=hp),"combat","Бой"),taken,s.turn))
   if(hp==0)n=n.copy(player=n.player.copy(alive=false),gameOver=true)
