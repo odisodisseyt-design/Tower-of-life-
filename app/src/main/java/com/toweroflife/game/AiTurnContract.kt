@@ -10,6 +10,8 @@ data class AiTurnProposal(
     val narrative: String = "",
     val outcome: String = "uncertain",
     val clarification: String? = null,
+    val playerHealthDelta: Int = 0,
+    val enemyHealthDelta: Int = 0,
     val locationId: String? = null,
     val goldDelta: Int = 0,
     val inventory: List<AiInventoryDelta> = emptyList(),
@@ -37,6 +39,12 @@ object AiTurnValidator {
 
     fun apply(state: GameState, proposal: AiTurnProposal): AiProposalResult {
         if (proposal.narrative.length > 6000) return AiProposalResult.Rejected("Слишком длинное повествование.")
+        if (proposal.outcome !in setOf("success", "partial", "failure", "clarification", "uncertain"))
+            return AiProposalResult.Rejected("Неизвестный исход хода.")
+        if ((proposal.clarification?.length ?: 0) > 800)
+            return AiProposalResult.Rejected("Слишком длинный уточняющий вопрос.")
+        if (proposal.playerHealthDelta !in -100..100 || proposal.enemyHealthDelta !in -1000..1000)
+            return AiProposalResult.Rejected("Недопустимое изменение здоровья.")
         if (proposal.goldDelta !in -MAX_GOLD_DELTA..MAX_GOLD_DELTA)
             return AiProposalResult.Rejected("Недопустимое изменение золота.")
         if (proposal.inventory.size > 12 || proposal.npcRelations.size > 12 ||
@@ -64,7 +72,19 @@ object AiTurnValidator {
 
         val newGold = player.gold + proposal.goldDelta
         if (newGold < 0) return AiProposalResult.Rejected("Недостаточно золота.")
-        player = player.copy(gold = newGold)
+        val newHealth = (player.health + proposal.playerHealthDelta).coerceIn(0, player.maxHealth)
+        player = player.copy(gold = newGold, health = newHealth, alive = player.alive && newHealth > 0)
+        var enemy = state.enemy
+        if (proposal.enemyHealthDelta != 0) {
+            val currentEnemy = enemy ?: return AiProposalResult.Rejected("Нет противника для изменения здоровья.")
+            val remainingHealth = (currentEnemy.health + proposal.enemyHealthDelta).coerceIn(0, currentEnemy.maxHealth)
+            if (remainingHealth == 0) {
+                player = player.copy(experience = player.experience + currentEnemy.exp, gold = player.gold + currentEnemy.gold)
+                enemy = null
+            } else {
+                enemy = currentEnemy.copy(health = remainingHealth)
+            }
+        }
 
         for (change in proposal.inventory) {
             if (change.itemId.isBlank() || change.quantityDelta == 0 ||
@@ -121,7 +141,7 @@ object AiTurnValidator {
             JournalEntry("memory_" + now + "_" + index, "Память мира", note, now)
         }
         val updated = state.copy(
-            player = player, inventory = inventory, npcs = npcs, quests = quests, flags = flags,
+            player = player, inventory = inventory, npcs = npcs, quests = quests, flags = flags, enemy = enemy, gameOver = state.gameOver || !player.alive,
             discovered = (state.discovered + listOfNotNull(proposal.locationId)).distinct(),
             journal = (journal + memoryEntries).takeLast(300),
             turn = state.turn + 1
