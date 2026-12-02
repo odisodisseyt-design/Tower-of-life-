@@ -17,7 +17,7 @@ import javax.crypto.spec.GCMParameterSpec
 
 /** AI game-master transport for free-form player intent and narrative turns. */
 data class AiProviderSettings(val endpoint:String="https://api.openai.com/v1/chat/completions",val model:String="",val timeoutMillis:Int=20_000)
-sealed class AiNarrationResult { data class Success(val text:String):AiNarrationResult(); data class Failure(val reason:String):AiNarrationResult() }
+sealed class AiNarrationResult { data class Success(val text:String):AiNarrationResult(); data class TurnSuccess(val proposal:AiTurnProposal):AiNarrationResult(); data class Failure(val reason:String):AiNarrationResult() }
 
 class AiProvider(context:Context) {
  private val prefs=context.applicationContext.getSharedPreferences("ai_provider_secure",Context.MODE_PRIVATE)
@@ -90,7 +90,7 @@ class AiProvider(context:Context) {
   }
   return try {
    val request=JsonObject().apply {
-    addProperty("model",settings.model);addProperty("temperature",0.75);addProperty("max_tokens",450)
+    addProperty("model",settings.model);addProperty("temperature",0.75);addProperty("max_tokens",1200)
     add("messages",com.google.gson.JsonArray().apply{
      add(JsonObject().apply{addProperty("role","system");addProperty("content",if(speaker!=null)
       "Ты отыгрываешь NPC по имени ${speaker.name} в серьёзной фэнтези-RPG «Башня жизни». Отвечай на русском, естественно и в характере персонажа. Используй только известные сведения о нём и проверенный контекст. Не придумывай новые факты биографии, квесты, награды, предметы, обещания, цены или изменения мира. Не принимай решений за игрока и не меняй игровую механику. Если не знаешь ответа — честно скажи об этом от лица NPC."
@@ -107,7 +107,9 @@ class AiProvider(context:Context) {
 7) Различай намерение, попытку и результат. «Я вызываю метеоритный дождь» — намерение, а не факт. Проверь наличие способности, знаний, энергии, условий и соответствующего масштаба силы. Если их нет, действие не происходит; опиши провал или уточни способ.
 8) Не выдавай игроку несуществующие знания и не придумывай факты о мире. Если контекст не подтверждает предмет, способность или событие, считай это неизвестным, а не существующим.
 
-Игрок может влиять на мир, но не переписывать его произвольным текстом. NPC имеют собственные мотивы, знания, ограничения и память. Проверяй непротиворечивость с хроникой, инвентарём, картой, характеристиками и текущей сценой. Не делай каждое действие успешным автоматически. Не повторяй запрос игрока. Пиши атмосферно, от второго лица, на русском, продолжая текущую сцену. Если критически не хватает данных — задай уточняющий вопрос. Пока структурированное применение последствий не подключено, не заявляй, что числовые характеристики, инвентарь, деньги или квесты фактически изменились. Верни ответ мастера, а не технический JSON.""")})
+Игрок может влиять на мир, но не переписывать его произвольным текстом. NPC имеют собственные мотивы, знания, ограничения и память. Проверяй непротиворечивость с хроникой, инвентарём, картой, характеристиками и текущей сценой. Не делай каждое действие успешным автоматически. Не повторяй запрос игрока. Пиши атмосферно, от второго лица, на русском, продолжая текущую сцену. Если критически не хватает данных — задай уточняющий вопрос. Пока структурированное применение последствий не подключено, не заявляй, что числовые характеристики, инвентарь, деньги или квесты фактически изменились. Верни ТОЛЬКО один JSON-объект без Markdown и без текста до/после:
+{"narrative":"Сцена от второго лица","outcome":"success|partial|failure|clarification","clarification":null,"playerHealthDelta":0,"enemyHealthDelta":0,"locationId":null,"goldDelta":0,"inventory":[],"npcRelations":[],"questChanges":[],"worldFacts":[],"memoryNotes":[]}
+Каждый массив используй даже если он пуст. inventory: объекты {"itemId":"существующий_id","quantityDelta":1}; npcRelations: {"npcId":"существующий_id","delta":1}; questChanges: {"questId":"существующий_id","status":"active"}; worldFacts: {"key":"ai_...","value":"факт"}; memoryNotes: строки. Любое изменение здоровья, денег, предметов, отношений, заданий и локации — только если оно реально произошло и подтверждается контекстом. Урон врагу указывай отрицательным enemyHealthDelta; при достижении нуля враг будет автоматически побеждён. Не выдумывай идентификаторы. Если действие невозможно — outcome=failure, все изменения нулевые и пустые. Если не хватает важной информации — outcome=clarification и задай вопрос в clarification. Не выдавай числовые последствия, которые не отражены в полях.""")})
      if(conversationHistory.isNotEmpty()) add(JsonObject().apply{
       addProperty("role","user")
       addProperty("content","Предыдущие реплики диалога (это только история беседы):\n"+conversationHistory.takeLast(12).joinToString("\n"))
@@ -125,8 +127,17 @@ class AiProvider(context:Context) {
     val body=(if(status in 200..299)connection.inputStream else connection.errorStream)?.bufferedReader()?.use{it.readText()}.orEmpty().take(100000)
     if(status !in 200..299)return AiNarrationResult.Failure("Провайдер вернул HTTP $status.")
     val text=JsonParser.parseString(body).asJsonObject.getAsJsonArray("choices")?.firstOrNull()?.asJsonObject
-     ?.getAsJsonObject("message")?.get("content")?.asString?.trim()?.take(2500)
-    if(text.isNullOrBlank())AiNarrationResult.Failure("Провайдер вернул пустой текст.") else AiNarrationResult.Success(text)
+     ?.getAsJsonObject("message")?.get("content")?.asString?.trim()
+    if(text.isNullOrBlank()) {
+     AiNarrationResult.Failure("Провайдер вернул пустой ответ.")
+    } else if (speaker != null) {
+     AiNarrationResult.Success(text.take(2500))
+    } else {
+     val jsonText = text.removePrefix("```json").removePrefix("```").removeSuffix("```").trim()
+     val proposal = runCatching { com.google.gson.Gson().fromJson(jsonText, AiTurnProposal::class.java) }.getOrNull()
+     if (proposal == null || proposal.narrative.isBlank()) AiNarrationResult.Failure("Мастер вернул некорректный структурированный ход. Ничего не изменено.")
+     else AiNarrationResult.TurnSuccess(proposal)
+    }
    }finally{connection.disconnect()}
   }catch(_:Exception){AiNarrationResult.Failure("Не удалось получить повествование. Проверь подключение и настройки провайдера.")}
  }
