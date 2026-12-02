@@ -196,7 +196,11 @@ object GameEngine {
   val p=s.player
   val h=(p.hunger+hours*2).coerceAtMost(100);val t=(p.thirst+hours*3).coerceAtMost(100);val f=(p.fatigue+max(1,minutes/30)).coerceAtMost(100)
   val hp=if(h>=90||t>=90||f>=95)max(1,p.health-1)else p.health
-  val newTime=s.worldMinutes+minutes\n  val hour=((newTime/60)%24).toInt()\n  val slot=when(hour){in 6..11->"morning";in 12..17->"afternoon";else->"evening"}\n  val npcs=s.npcs.map { npc -> val destination=npc.schedule[slot]; if(destination==null) npc else npc.copy(locationId=destination) }\n  return ActionResult(s.copy(player=p.copy(hunger=h,thirst=t,fatigue=f,health=hp),worldMinutes=newTime,npcs=npcs),"Время прошло.")
+  val newTime=s.worldMinutes+minutes
+  val hour=((newTime/60)%24).toInt()
+  val slot=when(hour){in 6..11->"morning";in 12..17->"afternoon";else->"evening"}
+  val npcs=s.npcs.map { npc -> val destination=npc.schedule[slot]; if(destination==null) npc else npc.copy(locationId=destination) }
+  return ActionResult(s.copy(player=p.copy(hunger=h,thirst=t,fatigue=f,health=hp),worldMinutes=newTime,npcs=npcs),"Время прошло.")
  }
  private fun levelUp(s:GameState):GameState {
   var exp=s.player.experience;var level=s.player.level;var points=s.player.unspentPoints
