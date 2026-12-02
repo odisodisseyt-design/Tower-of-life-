@@ -14,7 +14,7 @@ on:
       tag:
         description: "Release tag to publish (for example v0.2.0)"
         required: true
-        default: "v0.4.0"
+        default: "v0.5.0"
 
 permissions:
   contents: write
@@ -53,7 +53,7 @@ jobs:
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
             echo "tag=${{ inputs.tag }}" >> "$GITHUB_OUTPUT"
           elif [ "${{ github.ref_type }}" = "branch" ]; then
-            echo "tag=v0.4.0" >> "$GITHUB_OUTPUT"
+            echo "tag=v0.5.0" >> "$GITHUB_OUTPUT"
           else
             echo "tag=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
           fi
