@@ -49,9 +49,23 @@ class AiProvider(context:Context) {
    .setRandomizedEncryptionRequired(true).build())
   return generator.generateKey()
  }
- fun narrate(settings:AiProviderSettings,state:GameState,playerAction:String):AiNarrationResult {
+ fun narrate(
+  settings:AiProviderSettings,
+  state:GameState,
+  playerAction:String,
+  verifiedOutcome:String="",
+  speakerNpcId:String?=null,
+  conversationHistory:List<String> = emptyList()
+ ):AiNarrationResult {
   val apiKey=readKey()?:return AiNarrationResult.Failure("API-ключ не настроен или недоступен.")
   if(settings.model.isBlank()||playerAction.isBlank())return AiNarrationResult.Failure("Не указана модель или действие.")
+  val endpoint=runCatching { java.net.URI(settings.endpoint) }.getOrNull()
+   ?:return AiNarrationResult.Failure("Некорректный адрес провайдера.")
+  val safeScheme=endpoint.scheme=="https" || (endpoint.scheme=="http" && endpoint.host in setOf("10.0.2.2","localhost","127.0.0.1"))
+  if(!safeScheme || endpoint.host.isNullOrBlank() || endpoint.userInfo!=null)
+   return AiNarrationResult.Failure("Небезопасный адрес провайдера. Используй HTTPS или localhost.")
+  val speaker= speakerNpcId?.let{id->state.npcs.firstOrNull{it.id==id}}
+
   val place=state.locations.firstOrNull{it.id==state.player.locationId}
   val contextText=buildString {
    append("Место: ").append(place?.name?:"неизвестно").append(". ").append(place?.description?:"")
