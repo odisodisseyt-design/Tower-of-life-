@@ -8,6 +8,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -27,6 +30,16 @@ private data class AppRelease(val tag:String,val title:String,val notes:String,v
 @Composable
 fun GameShell(storage:GameStorage,initial:GameState,export:(String)->Unit,openUrl:(String)->Unit) {
  var state by remember { mutableStateOf(initial) }
+ val context=LocalContext.current
+ val importLauncher=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+  uri?.let { selected ->
+   val json=runCatching { context.contentResolver.openInputStream(selected)?.bufferedReader()?.use { it.readText() } }.getOrNull()
+   val importedId="imported_"+UUID.randomUUID().toString()
+   if(json!=null && storage.importJson(importedId,json)) {
+    storage.load(importedId)?.let { loaded -> state=loaded;saveId=loaded.saveId;tab=if(loaded.flags.any{it.key=="character_created"})"home" else "create";notice="Резервная копия успешно импортирована." }
+   } else notice="Не удалось импортировать файл: формат или данные сохранения повреждены."
+  }
+ }
  var saveId by remember { mutableStateOf(initial.saveId) }
  var tab by remember { mutableStateOf(if(state.flags.any{it.key=="character_created"})"home" else "create") }
  var notice by remember { mutableStateOf("Твой путь только начинается.") }
@@ -216,6 +229,7 @@ fun GameShell(storage:GameStorage,initial:GameState,export:(String)->Unit,openUr
       }
      }
      GameButton("ЭКСПОРТИРОВАТЬ СОХРАНЕНИЕ"){export(Gson().toJson(state))}
+     GameButton("ИМПОРТИРОВАТЬ СОХРАНЕНИЕ"){importLauncher.launch(arrayOf("application/json","text/plain"))}
      Text("Сохранение хранится локально в SQLite. Экспорт создаёт резервную копию JSON.",color=Color(0xFF9EADBE),fontSize=12.sp)
      Text("ОБНОВЛЕНИЯ ПРИЛОЖЕНИЯ",color=Color(0xFFE2BD78),fontWeight=FontWeight.Bold)
      GameButton(if(checking)"ПРОВЕРКА…" else "ПРОВЕРИТЬ GITHUB RELEASES",enabled=!checking){refresh++}
