@@ -224,6 +224,19 @@ fun GameShell(storage:GameStorage,initial:GameState,export:(String)->Unit,openUr
       if(p.unspentPoints>0)listOf("strength" to "Сила","agility" to "Ловкость","vitality" to "Выносливость","intelligence" to "Интеллект","perception" to "Восприятие","willpower" to "Воля").forEach{(id,n)->TextButton(onClick={act(GameAction.Allocate(id))}){Text("+1 "+n,color=Color(0xFFE2BD78))}}
       Text("Опыт: "+p.experience+" / "+(p.level*100),color=Color(0xFF9EADBE))
      }
+     GameCard {
+      Text("СОСТОЯНИЕ ТЕЛА",color=Color(0xFFE2BD78),fontWeight=FontWeight.Bold)
+      p.body.parts.forEach { part ->
+       Text(part.name+" · состояние "+part.condition+"% · боль "+part.pain+(if(part.bleeding>0)" · кровотечение" else "")+(if(part.fracture>0)" · перелом" else ""),color=if(part.condition<60||part.bleeding>0)Color(0xFFE58E79)else Color(0xFFF0E8D8),fontSize=12.sp)
+      }
+      if(p.body.injuries.isEmpty())Text("Заметных травм нет.",color=Color(0xFF8DAE91),fontSize=12.sp)
+      else p.body.injuries.takeLast(5).forEach { injury -> Text(injury.kind+" — "+injury.description,color=Color(0xFFE58E79),fontSize=11.sp) }
+     }
+     GameCard {
+      Text("НАВЫКИ",color=Color(0xFFE2BD78),fontWeight=FontWeight.Bold)
+      if(p.skills.isEmpty())Text("Пока нет освоенных навыков. Они развиваются по мере действий.",color=Color(0xFF9EADBE),fontSize=12.sp)
+      p.skills.forEach { skill -> Text(skill.name+" · ранг "+skill.rank+" · опыт "+skill.experience+" · применений "+skill.uses,color=Color(0xFFF0E8D8),fontSize=12.sp) }
+     }
     }
     "inventory" -> {
      val w=state.inventory.sumOf{it.weight*it.quantity};val v=state.inventory.sumOf{it.volume*it.quantity}
