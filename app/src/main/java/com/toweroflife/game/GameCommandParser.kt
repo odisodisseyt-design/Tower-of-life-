@@ -73,15 +73,19 @@ object GameCommandParser {
             q.startsWith("продать ") ->
                 if (item != null && state.inventory.any { it.id == item.id }) ParsedCommand(GameAction.Sell(item.id))
                 else ParsedCommand(response = "Этого предмета нет в инвентаре.")
-            q.contains("распредел") || q.contains("повысить характеристику") ->
+            q.contains("распредел") || q.contains("повысить характеристику") -> {
                 val stat = when {
-                    q.contains("сил") -> "strength"; q.contains("ловк") -> "agility"
-                    q.contains("выносл") -> "vitality"; q.contains("интел") -> "intelligence"
-                    q.contains("восприят") -> "perception"; q.contains("вол") -> "willpower"
+                    q.contains("сил") -> "strength"
+                    q.contains("ловк") -> "agility"
+                    q.contains("выносл") -> "vitality"
+                    q.contains("интел") -> "intelligence"
+                    q.contains("восприят") -> "perception"
+                    q.contains("вол") -> "willpower"
                     else -> null
                 }
                 if (stat != null) ParsedCommand(GameAction.Allocate(stat))
                 else ParsedCommand(response = "Укажи характеристику: сила, ловкость, выносливость, интеллект, восприятие или воля.")
+            }
             else -> ParsedCommand(response = "Я пока не понял действие. Можно описать перемещение, разговор, осмотр, отдых, бой, сбор, использование предмета или работу с заданием.")
         }
     }
