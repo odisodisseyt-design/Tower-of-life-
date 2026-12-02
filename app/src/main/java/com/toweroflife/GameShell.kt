@@ -20,10 +20,14 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.UUID
+
+private data class AppRelease(val tag:String,val title:String,val notes:String,val page:String,val apk:String)
 
 @Composable
-fun GameShell(storage:GameStorage,initial:GameState,export:(String)->Unit) {
+fun GameShell(storage:GameStorage,initial:GameState,export:(String)->Unit,openUrl:(String)->Unit) {
  var state by remember { mutableStateOf(initial) }
+ var saveId by remember { mutableStateOf(initial.saveId) }
  var tab by remember { mutableStateOf(if(state.flags.any{it.key=="character_created"})"home" else "create") }
  var notice by remember { mutableStateOf("Твой путь только начинается.") }
  var name by remember { mutableStateOf(state.player.name.takeUnless{it=="Путник"}?:"") }
@@ -32,7 +36,31 @@ fun GameShell(storage:GameStorage,initial:GameState,export:(String)->Unit) {
  var appearance by remember { mutableStateOf("") }
  var bio by remember { mutableStateOf("") }
  var profession by remember { mutableStateOf("") }
- var clazz by remember { mutableStateOf("Искатель") }\n var releases by remember { mutableStateOf<List<AppRelease>>(emptyList()) }\n var releaseStatus by remember { mutableStateOf("Проверка ещё не выполнялась.") }\n var checking by remember { mutableStateOf(false) }\n var refresh by remember { mutableIntStateOf(0) }\n LaunchedEffect(refresh) {\n  if(refresh>0) {\n   checking=true; releaseStatus="Запрос к GitHub…"\n   val response=withContext(Dispatchers.IO) { runCatching {\n    val connection=URL("https://api.github.com/repos/odisodisseyt-design/Tower-of-life-/releases?per_page=10").openConnection() as HttpURLConnection\n    connection.requestMethod="GET";connection.setRequestProperty("Accept","application/vnd.github+json");connection.setRequestProperty("User-Agent","Tower-of-Life-Android")\n    connection.connectTimeout=10000;connection.readTimeout=10000\n    if(connection.responseCode !in 200..299) error("HTTP "+connection.responseCode)\n    val array=JSONArray(connection.inputStream.bufferedReader().use{it.readText()})\n    buildList { for(i in 0 until array.length()) {\n     val item=array.getJSONObject(i);val assets=item.optJSONArray("assets")?:JSONArray();var apk=""\n     for(j in 0 until assets.length()) { val asset=assets.getJSONObject(j);if(asset.optString("name").endsWith(".apk",true)){apk=asset.optString("browser_download_url");break} }\n     add(AppRelease(item.optString("tag_name"),item.optString("name"),item.optString("body"),item.optString("html_url"),apk))\n    } }\n   } }\n   releases=response.getOrNull()?:emptyList()\n   releaseStatus=when { response.isFailure->"Ошибка GitHub: "+(response.exceptionOrNull()?.message?:"неизвестная ошибка");releases.isEmpty()->"Опубликованных релизов пока нет. Workflow-сборки не являются релизами.";else->"Найдено релизов: "+releases.size }\n   checking=false\n  }\n }
+ var clazz by remember { mutableStateOf("Искатель") }
+ var releases by remember { mutableStateOf<List<AppRelease>>(emptyList()) }
+ var releaseStatus by remember { mutableStateOf("Проверка ещё не выполнялась.") }
+ var checking by remember { mutableStateOf(false) }
+ var refresh by remember { mutableIntStateOf(0) }
+ LaunchedEffect(refresh) {
+  if(refresh>0) {
+   checking=true; releaseStatus="Запрос к GitHub…"
+   val response=withContext(Dispatchers.IO) { runCatching {
+    val connection=URL("https://api.github.com/repos/odisodisseyt-design/Tower-of-life-/releases?per_page=10").openConnection() as HttpURLConnection
+    connection.requestMethod="GET";connection.setRequestProperty("Accept","application/vnd.github+json");connection.setRequestProperty("User-Agent","Tower-of-Life-Android")
+    connection.connectTimeout=10000;connection.readTimeout=10000
+    if(connection.responseCode !in 200..299) error("HTTP "+connection.responseCode)
+    val array=JSONArray(connection.inputStream.bufferedReader().use{it.readText()})
+    buildList { for(i in 0 until array.length()) {
+     val item=array.getJSONObject(i);val assets=item.optJSONArray("assets")?:JSONArray();var apk=""
+     for(j in 0 until assets.length()) { val asset=assets.getJSONObject(j);if(asset.optString("name").endsWith(".apk",true)){apk=asset.optString("browser_download_url");break} }
+     add(AppRelease(item.optString("tag_name"),item.optString("name"),item.optString("body"),item.optString("html_url"),apk))
+    } }
+   } }
+   releases=response.getOrNull()?:emptyList()
+   releaseStatus=when { response.isFailure->"Ошибка GitHub: "+(response.exceptionOrNull()?.message?:"неизвестная ошибка");releases.isEmpty()->"Опубликованных релизов пока нет. Workflow-сборки не являются релизами.";else->"Найдено релизов: "+releases.size }
+   checking=false
+  }
+ }
  fun act(action:GameAction) {
   val result=GameEngine.perform(state,action)
   notice=result.message
@@ -63,8 +91,8 @@ fun GameShell(storage:GameStorage,initial:GameState,export:(String)->Unit) {
       listOf("Искатель","Боец","Следопыт","Ремесленник","Ученик рун","Целитель").chunked(2).forEach { row->Row { row.forEach { Choice(it,clazz==it){clazz=it} } } }
       Spacer(Modifier.height(12.dp))
       GameButton("ПЕРЕСТУПИТЬ ПОРОГ",enabled=name.isNotBlank()&&(age.toIntOrNull()?:0) in 16..90) {
-       state=GameState(player=Player(name=name.trim(),gender=gender,age=age.toIntOrNull()?:25,appearance=appearance,biography=bio,profession=profession,className=clazz),inventory=WorldSeed.starterItems,flags=listOf(WorldFlag("character_created","1")),journal=listOf(JournalEntry("start","Система активирована","Ты переступаешь порог Башни и оказываешься на первом этаже — в мире Эйдар. Впереди видны стены Равенхольма. Слева темнеет лес. На дороге — следы свежей повозки.",System.currentTimeMillis())))
-       storage.save(state);notice="Система активирована.";tab="home"
+       state=GameState(saveId=saveId,player=Player(name=name.trim(),gender=gender,age=age.toIntOrNull()?:25,appearance=appearance,biography=bio,profession=profession,className=clazz),inventory=WorldSeed.starterItems,flags=listOf(WorldFlag("character_created","1")),journal=listOf(JournalEntry("start","Система активирована","Ты переступаешь порог Башни и оказываешься на первом этаже — в мире Эйдар. Впереди видны стены Равенхольма. Слева темнеет лес. На дороге — следы свежей повозки.",System.currentTimeMillis())))
+       storage.save(state,state.player.name);notice="Система активирована.";tab="home"
       }
      }
      Text("Никакого предварительного испытания. Старт сразу на Эйдаре.",color=Color(0xFF9EADBE),fontSize=12.sp)
@@ -173,13 +201,33 @@ fun GameShell(storage:GameStorage,initial:GameState,export:(String)->Unit) {
     "settings" -> {
      Text("СОХРАНЕНИЯ",color=Color(0xFFE2BD78),fontWeight=FontWeight.Bold)
      Text("Автосохранение после каждого действия. Слотов: "+storage.slots().size,color=Color(0xFF9EADBE))
+     GameButton("СОЗДАТЬ НОВОЕ СОХРАНЕНИЕ") {
+      saveId=UUID.randomUUID().toString()
+      state=GameState(saveId=saveId,inventory=WorldSeed.starterItems)
+      storage.save(state,"Новое сохранение")
+      name="";appearance="";bio="";profession="";age="25";clazz="Искатель";gender="Мужской";tab="create"
+     }
+     storage.slots().forEach { slot ->
+      GameCard {
+       Text(slot.name,color=Color(0xFFF0E8D8),fontWeight=FontWeight.Bold)
+       Text("Обновлено: "+java.text.SimpleDateFormat("dd.MM.yyyy HH:mm",java.util.Locale.getDefault()).format(java.util.Date(slot.updatedAt)),color=Color(0xFF9EADBE),fontSize=10.sp)
+       GameButton("ЗАГРУЗИТЬ") { storage.load(slot.id)?.let { loaded -> state=loaded;saveId=loaded.saveId;tab=if(loaded.flags.any{it.key=="character_created"})"home" else "create";notice="Сохранение загружено." } }
+       if(slot.id!=state.saveId) TextButton(onClick={storage.delete(slot.id)}) { Text("Удалить слот",color=Color(0xFFE58E79)) }
+      }
+     }
      GameButton("ЭКСПОРТИРОВАТЬ СОХРАНЕНИЕ"){export(Gson().toJson(state))}
-     GameButton("ОТКРЫТЬ GITHUB RELEASES"){tab="releases"}
-     Text("Сохранение хранится локально в SQLite. Удаление приложения может удалить локальные данные.",color=Color(0xFF9EADBE),fontSize=12.sp)
-    }
-    "releases" -> {
-     Text("РЕЛИЗЫ ПРИЛОЖЕНИЯ",color=Color(0xFFE2BD78),fontWeight=FontWeight.Bold)
-     Text("Список релизов можно проверить в настройках обновлений приложения.",color=Color(0xFF9EADBE))
+     Text("Сохранение хранится локально в SQLite. Экспорт создаёт резервную копию JSON.",color=Color(0xFF9EADBE),fontSize=12.sp)
+     Text("ОБНОВЛЕНИЯ ПРИЛОЖЕНИЯ",color=Color(0xFFE2BD78),fontWeight=FontWeight.Bold)
+     GameButton(if(checking)"ПРОВЕРКА…" else "ПРОВЕРИТЬ GITHUB RELEASES",enabled=!checking){refresh++}
+     Text(releaseStatus,color=Color(0xFF9EADBE),fontSize=12.sp)
+     releases.forEach { release ->
+      GameCard {
+       Text(release.tag+" · "+release.title,color=Color(0xFFE2BD78),fontWeight=FontWeight.Bold)
+       if(release.notes.isNotBlank())Text(release.notes.take(400),color=Color(0xFF9EADBE),fontSize=11.sp)
+       GameButton(if(release.apk.isNotBlank())"СКАЧАТЬ APK" else "ОТКРЫТЬ РЕЛИЗ") { openUrl(if(release.apk.isNotBlank())release.apk else release.page) }
+      }
+     }
+     GameButton("ОТКРЫТЬ ВСЕ РЕЛИЗЫ"){openUrl("https://github.com/odisodisseyt-design/Tower-of-life-/releases")}
     }
    }
   }
