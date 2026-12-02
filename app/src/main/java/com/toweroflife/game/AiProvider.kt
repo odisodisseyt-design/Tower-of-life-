@@ -134,7 +134,14 @@ class AiProvider(context:Context) {
      AiNarrationResult.Success(text.take(2500))
     } else {
      val jsonText = text.removePrefix("```json").removePrefix("```").removeSuffix("```").trim()
-     val proposal = runCatching { com.google.gson.Gson().fromJson(jsonText, AiTurnProposal::class.java) }.getOrNull()
+     val proposal = runCatching {
+      val root = JsonParser.parseString(jsonText).asJsonObject
+      val requiredArrays = listOf("inventory", "npcRelations", "questChanges", "worldFacts", "memoryNotes")
+      require(root.has("narrative") && root.get("narrative").isJsonPrimitive)
+      require(root.has("outcome") && root.get("outcome").isJsonPrimitive)
+      requiredArrays.forEach { key -> require(root.has(key) && root.get(key).isJsonArray) }
+      com.google.gson.Gson().fromJson(root, AiTurnProposal::class.java)
+     }.getOrNull()
      if (proposal == null || proposal.narrative.isBlank()) AiNarrationResult.Failure("Мастер вернул некорректный структурированный ход. Ничего не изменено.")
      else AiNarrationResult.TurnSuccess(proposal)
     }
