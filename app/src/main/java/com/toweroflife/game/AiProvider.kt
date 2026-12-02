@@ -127,7 +127,10 @@ class AiProvider(context:Context) {
     connection.outputStream.use{it.write(request.toString().toByteArray(StandardCharsets.UTF_8))}
     val status=connection.responseCode
     val body=(if(status in 200..299)connection.inputStream else connection.errorStream)?.bufferedReader()?.use{it.readText()}.orEmpty().take(100000)
-    if(status !in 200..299)return AiNarrationResult.Failure("Провайдер вернул HTTP $status.")
+    if(status !in 200..299) {
+     val safeError=body.replace(apiKey,"[ключ скрыт]").replace(Regex("""(?i)(authorization|api[_-]?key|token)\s*[:=]\s*[^,\s"]+"""),"$1=[скрыто]").take(500)
+     return AiNarrationResult.Failure("Провайдер вернул HTTP $status"+(if(safeError.isBlank()) "." else ": "+safeError))
+    }
     val text=JsonParser.parseString(body).asJsonObject.getAsJsonArray("choices")?.firstOrNull()?.asJsonObject
      ?.getAsJsonObject("message")?.get("content")?.asString?.trim()
     if(text.isNullOrBlank()) {
