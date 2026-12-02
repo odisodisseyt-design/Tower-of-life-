@@ -54,7 +54,13 @@ object WorldSeed {
         Npc("iona","Иона","Лекарь","inn","Спокойная женщина с внимательным взглядом.","«Сядь. Покажи, где болит». ",schedule=mapOf("morning" to "inn","afternoon" to "inn","evening" to "inn"),factionId="independent"),
         Npc("ren","Рен","Следопыт","guild_hall","Молчаливый молодой человек с луком.","«На старой дороге сегодня были свежие следы». ",schedule=mapOf("morning" to "guild_hall","afternoon" to "forest_edge","evening" to "inn"),factionId="seekers_guild")
     )
-    val factions=listOf(\n        Faction("arden_guard","Гарнизон Ардена","Стража Равенхольма поддерживает порядок и защищает дорогу."),\n        Faction("seekers_guild","Гильдия искателей","Организация исследователей, охотников и наёмных проводников."),\n        Faction("merchants","Торговый круг","Купцы и владельцы лавок, заинтересованные в безопасности маршрутов."),\n        Faction("craftsmen","Ремесленная артель","Кузнецы, алхимики и мастера города.")\n    )\n    val quests=listOf(
+    val factions=listOf(
+        Faction("arden_guard","Гарнизон Ардена","Стража Равенхольма поддерживает порядок и защищает дорогу."),
+        Faction("seekers_guild","Гильдия искателей","Организация исследователей, охотников и наёмных проводников."),
+        Faction("merchants","Торговый круг","Купцы и владельцы лавок, заинтересованные в безопасности маршрутов."),
+        Faction("craftsmen","Ремесленная артель","Кузнецы, алхимики и мастера города.")
+    )
+    val quests=listOf(
         Quest("cart","Пропавшая повозка","Выясни, что случилось с торговой повозкой на старой дороге.","sera",objective="cart",rewardGold=18,rewardExp=35),
         Quest("herbs","Травы для Вессы","Принеси три пучка лунной мяты из леса.","vessa",objective="herbs",rewardGold=10,rewardExp=20),
         Quest("threat","Неспокойная дорога","Помоги разобраться с угрозой на старой дороге.","marek",objective="beast",rewardGold=15,rewardExp=30)
@@ -64,5 +70,11 @@ object WorldSeed {
         Item("cloak","Дорожный плащ","Плотный плащ от ветра и дождя.","armor",weight=.8,volume=1.1,value=5,defense=1),
         Item("bread","Ржаной хлеб","Плотный хлеб, утоляющий голод.","food",weight=.3,volume=.25,value=2,edible=true,quantity=2),
         Item("water","Фляга воды","Фляга чистой воды.","drink",weight=.7,volume=.6,value=2,edible=true)
+    )
+    val marketItems=listOf(
+        Item("cloth","Полотно","Кусок чистой ткани для перевязок.","material",weight=.2,volume=.2,value=4),
+        Item("bandage","Бинт","Чистая повязка для обработки ран.","medical",weight=.1,volume=.1,value=8,healing=15),
+        Item("torch","Факел","Простой факел с запасом горения.","tool",weight=.5,volume=.4,value=3),
+        Item("rope","Пеньковая верёвка","Крепкая верёвка длиной около десяти метров.","tool",weight=1.0,volume=.8,value=6)
     )
 }
