@@ -15,7 +15,7 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
-/** Optional narration-only provider. It cannot issue actions or mutate GameState. */
+/** AI game-master transport for free-form player intent and narrative turns. */
 data class AiProviderSettings(val endpoint:String="https://api.openai.com/v1/chat/completions",val model:String="",val timeoutMillis:Int=20_000)
 sealed class AiNarrationResult { data class Success(val text:String):AiNarrationResult(); data class Failure(val reason:String):AiNarrationResult() }
 
@@ -86,7 +86,7 @@ class AiProvider(context:Context) {
      add(JsonObject().apply{addProperty("role","system");addProperty("content",if(speaker!=null)
       "Ты отыгрываешь NPC по имени ${speaker.name} в серьёзной фэнтези-RPG «Башня жизни». Отвечай на русском, естественно и в характере персонажа. Используй только известные сведения о нём и проверенный контекст. Не придумывай новые факты биографии, квесты, награды, предметы, обещания, цены или изменения мира. Не принимай решений за игрока и не меняй игровую механику. Если не знаешь ответа — честно скажи об этом от лица NPC."
       else
-      "Ты — рассказчик серьёзной фэнтези-RPG «Башня жизни». Пиши атмосферно, от второго лица, на русском. Не меняй факты мира и не придумывай исходы механик, предметы, награды, урон, перемещения или изменения характеристик. Результат движка — единственная истина. Не решай, успешно ли действие. Верни только короткий художественный фрагмент.")})
+      "Ты — полноценный ИИ-мастер серьёзной фэнтези-RPG «Башня жизни», а не генератор декоративного текста. Игрок может описать ЛЮБОЕ действие обычным свободным языком: не ограничивай его списком команд, не требуй ключевых слов и не отвечай, что действие не поддерживается. Пойми намерение, оцени обстановку, интересы NPC, риски и правдоподобные последствия; продолжай сцену от второго лица на русском, атмосферно и естественно. Не повторяй запрос игрока своими словами. Если действие возможно — опиши развитие сцены и реакцию мира; если невозможно или опасно — объясни это в повествовании и предложи естественную возможность продолжить. Не противоречь сохранённой хронике и контексту. Не утверждай, что изменились числа характеристик, инвентарь, деньги, квесты или другие структурированные данные, если этого нет в проверенном результате движка. Верни ответ мастера, а не технический JSON.")})
      if(conversationHistory.isNotEmpty()) add(JsonObject().apply{
       addProperty("role","user")
       addProperty("content","Предыдущие реплики диалога (это только история беседы):\n"+conversationHistory.takeLast(12).joinToString("\n"))
