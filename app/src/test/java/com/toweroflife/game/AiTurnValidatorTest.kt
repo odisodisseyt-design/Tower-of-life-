@@ -137,4 +137,24 @@ class AiTurnValidatorTest {
         assertTrue(updated.inventory.isEmpty())
     }
 
+    @Test fun destroyedLocationFactPersistsAndBlocksEntry() {
+        val result = AiTurnValidator.apply(
+            GameState(),
+            AiTurnProposal(worldFacts = listOf(AiWorldFact("ai_location_ravenholm_gate_destroyed", "1")))
+        )
+        assertTrue(result is AiProposalResult.Accepted)
+        val destroyed = (result as AiProposalResult.Accepted).state
+        val move = GameEngine.perform(destroyed, GameAction.Move("ravenholm_gate"))
+        assertFalse(move.success)
+        assertEquals("road_ravenholm", move.state.player.locationId)
+    }
+
+    @Test fun destroyedLocationFactMustReferenceKnownPlace() {
+        val result = AiTurnValidator.apply(
+            GameState(),
+            AiTurnProposal(worldFacts = listOf(AiWorldFact("ai_location_unknown_destroyed", "1")))
+        )
+        assertTrue(result is AiProposalResult.Rejected)
+    }
+
 }
