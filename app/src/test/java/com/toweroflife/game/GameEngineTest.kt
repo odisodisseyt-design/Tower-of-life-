@@ -26,7 +26,20 @@ class GameEngineTest {
   assertFalse(r.success)
   assertEquals(20,r.state.inventory.size)
  }
- @Test fun forestEncounterUsesLocationSpecificCreature() {\n  val s=GameState(player=Player(locationId="forest_edge"))\n  val r=GameEngine.perform(s,GameAction.Move("deep_forest"))\n  assertEquals("Шипастый волк",r.state.enemy?.name)\n }\n @Test fun defeatedCreatureLeavesSalvageAtItsLocation() {\n  val s=fresh().copy(player=fresh().player.copy(locationId="forest_edge"),enemy=Enemy("test","Зверь",1,1,1,0,10,2,"claw_fragment"))\n  val win=GameEngine.perform(s,GameAction.Attack())\n  assertTrue(win.state.flags.any{it.key=="loot_forest_edge"})\n  val loot=GameEngine.perform(win.state,GameAction.Pickup("loot"))\n  assertTrue(loot.success)\n  assertTrue(loot.state.inventory.any{it.id=="claw_fragment"})\n }\n @Test fun questCannotBeAcceptedFromAnotherLocation() {
+ @Test fun forestEncounterUsesLocationSpecificCreature() {
+  val s=GameState(player=Player(locationId="forest_edge"))
+  val r=GameEngine.perform(s,GameAction.Move("deep_forest"))
+  assertEquals("Шипастый волк",r.state.enemy?.name)
+ }
+ @Test fun defeatedCreatureLeavesSalvageAtItsLocation() {
+  val s=fresh().copy(player=fresh().player.copy(locationId="forest_edge"),enemy=Enemy("test","Зверь",1,1,1,0,10,2,"claw_fragment"))
+  val win=GameEngine.perform(s,GameAction.Attack())
+  assertTrue(win.state.flags.any{it.key=="loot_forest_edge"})
+  val loot=GameEngine.perform(win.state,GameAction.Pickup("loot"))
+  assertTrue(loot.success)
+  assertTrue(loot.state.inventory.any{it.id=="claw_fragment"})
+ }
+ @Test fun questCannotBeAcceptedFromAnotherLocation() {
   val r=GameEngine.perform(fresh(),GameAction.AcceptQuest("cart"))
   assertFalse(r.success)
   val atGuild=fresh().copy(player=fresh().player.copy(locationId="guild_hall"))
