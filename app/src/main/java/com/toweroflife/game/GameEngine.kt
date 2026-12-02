@@ -130,9 +130,21 @@ object GameEngine {
  private fun use(s:GameState,id:String):ActionResult {
   val i=s.inventory.firstOrNull{it.id==id}?:return ActionResult(s,"Предмет не найден.",false)
   if(!i.edible && i.healing<=0)return ActionResult(s,"Этот предмет нельзя использовать.",false)
-  val p=when { i.healing>0 -> s.player.copy(health=min(s.player.maxHealth,s.player.health+i.healing)); i.category=="food" -> s.player.copy(hunger=max(0,s.player.hunger-35)); else -> s.player.copy(thirst=max(0,s.player.thirst-50)) }
+  var p=when { i.healing>0 -> s.player.copy(health=min(s.player.maxHealth,s.player.health+i.healing)); i.category=="food" -> s.player.copy(hunger=max(0,s.player.hunger-35)); else -> s.player.copy(thirst=max(0,s.player.thirst-50)) }
+  var treatmentMessage=""
+  if(i.id=="bandage") {
+   val wound=p.body.injuries.firstOrNull{!it.treated && it.bleedingPerHour>0}
+   if(wound!=null) {
+    p=p.copy(body=p.body.copy(
+     injuries=p.body.injuries.map{if(it.id==wound.id)it.copy(treated=true)else it},
+     parts=p.body.parts.map{if(it.id==wound.partId)it.copy(bleeding=0)else it}
+    ))
+    treatmentMessage=" Кровотечение остановлено: "+(p.body.parts.firstOrNull{it.id==wound.partId}?.name?:wound.partId)+"."
+   }
+  }
   val inv=if(i.quantity<=1)s.inventory-i else s.inventory.map{if(it.id==id)it.copy(quantity=it.quantity-1)else it}
-  return ActionResult(log(s.copy(player=p,inventory=inv),"Использован предмет: "+i.name,"Потребности изменились."),"Использовано: "+i.name)
+  val message="Использовано: "+i.name+"."+treatmentMessage
+  return ActionResult(log(s.copy(player=p,inventory=inv),"Использован предмет: "+i.name,"Потребности изменились."+treatmentMessage),message)
  }
  private fun equip(s:GameState,id:String):ActionResult {
   val i=s.inventory.firstOrNull{it.id==id}?:return ActionResult(s,"Предмет не найден.",false)
