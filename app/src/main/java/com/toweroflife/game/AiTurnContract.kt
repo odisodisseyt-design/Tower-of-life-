@@ -69,8 +69,10 @@ object AiTurnValidator {
             return AiProposalResult.Rejected("Неудачный или уточняющий ход не может менять состояние мира.")
         if ((proposal.clarification?.length ?: 0) > 800)
             return AiProposalResult.Rejected("Слишком длинный уточняющий вопрос.")
-        if (proposal.playerHealthDelta !in -100..100 || proposal.enemyHealthDelta !in -1000..1000)
-            return AiProposalResult.Rejected("Недопустимое изменение здоровья.")
+        // AI output is descriptive only: health is changed exclusively by deterministic engine actions.
+        // This prevents invented attacks, arbitrary kills, and damage unrelated to player capabilities.
+        if (proposal.playerHealthDelta != 0 || proposal.enemyHealthDelta != 0)
+            return AiProposalResult.Rejected("ИИ не может самостоятельно менять здоровье. Урон и лечение рассчитывает игровой движок.")
         if (proposal.goldDelta !in -MAX_GOLD_DELTA..MAX_GOLD_DELTA)
             return AiProposalResult.Rejected("Недопустимое изменение золота.")
         if (proposal.inventory.size > 12 || proposal.npcRelations.size > 12 || proposal.npcConditions.size > 12 ||
@@ -190,6 +192,8 @@ object AiTurnValidator {
             npcs = npcs.map { if (it.id == change.npcId) it.copy(relation = (it.relation + change.delta).coerceIn(-100, 100)) else it }
         }
 
+        if (proposal.npcConditions.isNotEmpty())
+            return AiProposalResult.Rejected("ИИ не может самостоятельно менять состояние NPC. Это делает только подтверждённая механика мира.");
         for (change in proposal.npcConditions) {
             if (change.status !in setOf("dead", "unconscious", "injured", "healthy"))
                 return AiProposalResult.Rejected("Недопустимое состояние NPC.")
@@ -239,22 +243,10 @@ object AiTurnValidator {
             if (!fact.key.matches(Regex("ai_[a-zA-Z0-9_.-]{1,60}")) || fact.value.length > 300)
                 return AiProposalResult.Rejected("Недопустимый факт мира.")
             val destroyedLocation = Regex("ai_location_([a-zA-Z0-9_-]+)_destroyed").matchEntire(fact.key)
-            if (destroyedLocation != null &&
-                (state.locations.none { it.id == destroyedLocation.groupValues[1] } || fact.value != "1"))
-                return AiProposalResult.Rejected("Разрушение должно ссылаться на существующую локацию и иметь подтверждённое значение.")
+            if (destroyedLocation != null)
+                return AiProposalResult.Rejected("ИИ не может объявлять локации уничтоженными без рассчитанного движком события.")
             flags = flags.filterNot { it.key == fact.key } + WorldFlag(fact.key, fact.value)
-            // A location marked as completely destroyed cannot retain ordinary
-            // occupants. Persist the casualty state in the save, not just in prose.
-            if (destroyedLocation != null) {
-                val locationId = destroyedLocation.groupValues[1]
-                npcs = npcs.map { npc ->
-                    if (npc.locationId == locationId && npc.status != "dead") npc.copy(status = "dead") else npc
-                }
-                if (player.locationId == locationId) {
-                    player = player.copy(health = 0, alive = false)
-                    enemy = null
-                }
-            }
+
         }
 
         val now = System.currentTimeMillis()
