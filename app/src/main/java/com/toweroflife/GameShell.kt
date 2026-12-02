@@ -143,6 +143,7 @@ fun GameShell(storage:GameStorage,initial:GameState,export:(String)->Unit,openUr
       if(p.locationId=="forest_edge"&&!state.flags.any{it.key=="herbs"})GameActionRow("Собрать лунную мяту","Три пучка лекарственной травы"){act(GameAction.Pickup("moon_mint"))}
       if(state.flags.any{it.key=="beast_defeated"}&&!state.flags.any{it.key=="claw"})GameActionRow("Осмотреть останки","Забрать осколок когтя"){act(GameAction.Pickup("claw_fragment"))}
       if(loc?.safe==true)GameButton("ОТДОХНУТЬ"){act(GameAction.Rest)}
+      GameButton("ПОДОЖДАТЬ 30 МИНУТ"){act(GameAction.Wait)}
      }
      if(state.gameOver)GameCard{Text("ИСТОРИЯ ОКОНЧЕНА",color=Color(0xFFE58E79),fontWeight=FontWeight.Black);Text("Смерть окончательна. Сохранение не удалено.",color=Color(0xFF9EADBE))}
     }
@@ -156,10 +157,12 @@ fun GameShell(storage:GameStorage,initial:GameState,export:(String)->Unit,openUr
      Text("ОТКРЫТЫЕ ЛОКАЦИИ",color=Color(0xFFE2BD78),fontWeight=FontWeight.Bold)
      state.discovered.forEach{id->state.locations.firstOrNull{it.id==id}?.let{Text("• "+it.name+" — "+it.region,color=Color(0xFF9EADBE))}}
      Text("В Эйдаре пять материков: Астерион, Ноктар, Кхар-Дум, Сарра и Вейр.",color=Color(0xFF9EADBE))
+     Text("ФРАКЦИИ РАВЕНХОЛЬМА",color=Color(0xFFE2BD78),fontWeight=FontWeight.Bold)
+     state.factions.forEach { faction -> Text(faction.name+" — "+faction.description,color=Color(0xFF9EADBE),fontSize=11.sp,modifier=Modifier.padding(vertical=3.dp)) }
     }
     "town" -> {
      Text("ЖИТЕЛИ И ЗАДАНИЯ",color=Color(0xFFE2BD78),fontSize=11.sp,letterSpacing=2.sp)
-     state.npcs.filter{it.locationId==state.player.locationId}.forEach{npc->GameActionRow(npc.name+" · "+npc.role,npc.description){act(GameAction.Talk(npc.id))}}
+     state.npcs.filter{it.locationId==state.player.locationId}.forEach{npc->GameActionRow(npc.name+" · "+npc.role,npc.description+" Отношение: "+npc.relation+" · Фракция: "+npc.factionId){act(GameAction.Talk(npc.id))}}
      state.quests.forEach{q->
       GameCard {
        Text(q.title,color=Color(0xFFF0E8D8),fontWeight=FontWeight.Bold)
