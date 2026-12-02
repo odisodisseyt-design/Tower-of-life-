@@ -46,6 +46,19 @@ object GameEngine {
   }
  }
  private fun flag(s:GameState,k:String)=s.flags.any{it.key==k}
+ private fun train(p:Player,id:String,name:String):Player {
+  val current=p.skills.firstOrNull{it.id==id}?:SkillProgress(id,name)
+  val next=current.copy(uses=current.uses+1,experience=current.experience+10,rank=1+(current.experience+10)/100)
+  return p.copy(skills=if(p.skills.any{it.id==id})p.skills.map{if(it.id==id)next else it}else p.skills+next)
+ }
+ private fun wound(p:Player,damage:Int,turn:Long):Player {
+  val partId=listOf("torso","left_arm","right_arm","left_leg","right_leg","head")[(turn%6).toInt()]
+  val old=p.body.parts.firstOrNull{it.id==partId}?:BodyPartState(partId,partId)
+  val bleed=if(damage>=10)1 else 0
+  val updated=old.copy(condition=(old.condition-damage).coerceAtLeast(0),pain=(old.pain+damage).coerceAtMost(100),bleeding=(old.bleeding+bleed).coerceAtMost(10))
+  val injury=BodyInjury("injury_"+turn+"_"+partId,partId,if(damage>=10)"Рваная рана" else "Ушиб",damage.coerceAtMost(100),"Повреждение: "+updated.name+".",bleed)
+  return p.copy(body=p.body.copy(parts=p.body.parts.map{if(it.id==partId)updated else it},injuries=(p.body.injuries+injury).takeLast(100)))
+ }
  private fun setFlag(s:GameState,k:String)=s.copy(flags=s.flags.filterNot{it.key==k}+WorldFlag(k,"1"))
  private fun log(s:GameState,title:String,text:String)=s.copy(journal=(s.journal+JournalEntry("event_"+(s.turn+1),title,text,System.currentTimeMillis())).takeLast(300),turn=s.turn+1)
  private fun move(s:GameState,id:String):ActionResult {
@@ -53,7 +66,7 @@ object GameEngine {
   val here=s.locations.firstOrNull{it.id==s.player.locationId} ?: return ActionResult(s,"Текущее место не найдено.",false)
   if(id !in here.exits) return ActionResult(s,"Отсюда нет такого пути.",false)
   val to=s.locations.first{it.id==id}
-  var n=tick(s.copy(player=s.player.copy(locationId=id),discovered=(s.discovered+id).distinct()),if(to.danger>0)20 else 10).state
+  var n=tick(s.copy(player=train(s.player.copy(locationId=id),"exploration","Исследование"),discovered=(s.discovered+id).distinct()),if(to.danger>0)20 else 10).state
   var msg="Ты прибываешь: "+to.name+". "+to.description
   if(id=="road_ravenholm"&&!flag(n,"cart_clue")) { msg+="\n\nУ обочины заметны следы колёс и глубокие отпечатки когтей."; n=setFlag(n,"cart_clue") }
   if(id=="forest_edge"&&!flag(n,"herbs")) msg+="\n\nУ влажных корней растёт серебристая лунная мята. Её можно собрать."
@@ -76,7 +89,7 @@ object GameEngine {
   if(id=="sera") msg+="\n\n«На доске есть дело о пропавшей повозке. Начни со старой дороги»."
   if(id=="vessa") msg+="\n\n«Мне нужны три пучка лунной мяты. Она растёт у кромки леса»."
   if(id=="marek") msg+="\n\n«Не ходи в лес неподготовленным. Там видели падальщиков»."
-  val n=log(s.copy(npcs=s.npcs.map{if(it.id==id)it.copy(relation=it.relation+1)else it}),"Разговор: "+npc.name,msg)
+  val n=log(s.copy(player=train(s.player,"social","Общение"),npcs=s.npcs.map{if(it.id==id)it.copy(relation=it.relation+1)else it}),"Разговор: "+npc.name,msg)
   return ActionResult(n,msg)
  }
  private fun accept(s:GameState,id:String):ActionResult {
@@ -154,7 +167,7 @@ object GameEngine {
   val remaining=consume(consume(s.inventory,"cloth"),"moon_mint")
   val old=remaining.firstOrNull{it.id=="bandage"}
   val inventory=if(old==null)remaining+WorldSeed.marketItems.first{it.id=="bandage"} else remaining.map{if(it.id=="bandage")it.copy(quantity=it.quantity+1)else it}
-  return ActionResult(log(s.copy(inventory=inventory),"Изготовлен бинт","Ты изготовил бинт из полотна и лунной мяты."),"Изготовлен бинт. Его можно использовать для восстановления здоровья.")
+  return ActionResult(log(s.copy(player=train(s.player,"crafting","Ремесло"),inventory=inventory),"Изготовлен бинт","Ты изготовил бинт из полотна и лунной мяты."),"Изготовлен бинт. Его можно использовать для восстановления здоровья.")
  }
  private fun attack(s:GameState,style:String):ActionResult {
   val e=s.enemy?:return ActionResult(s,"Противника рядом нет.",false)
@@ -171,7 +184,7 @@ object GameEngine {
   }
   val taken=max(1,e.attack-p.stats.vitality/3-(armor?.defense?:0))
   val hp=max(0,p.health-taken)
-  var n=s.copy(enemy=e.copy(health=remaining),player=p.copy(health=hp))
+  var n=s.copy(enemy=e.copy(health=remaining),player=wound(train(p.copy(health=hp),"combat","Бой"),taken,s.turn))
   if(hp==0)n=n.copy(player=n.player.copy(alive=false),gameOver=true)
   n=log(n,if(hp==0)"Смерть" else "Бой", "Ты наносишь "+dealt+" урона. Противник отвечает: "+taken+".")
   return ActionResult(n,if(hp==0)"Ты погиб. Смерть в Башне окончательна." else "Урон противнику: "+dealt+". Получено урона: "+taken+". Здоровье: "+hp)
@@ -187,7 +200,7 @@ object GameEngine {
   }
   val damage=max(1,e.attack-s.player.stats.vitality/3)
   val hp=max(0,s.player.health-damage)
-  var n=s.copy(player=s.player.copy(health=hp),enemy=e)
+  var n=s.copy(player=wound(s.player.copy(health=hp),damage,s.turn),enemy=e)
   if(hp==0)n=n.copy(player=n.player.copy(alive=false),gameOver=true)
   return ActionResult(log(n,"Неудачное отступление","Получено "+damage+" урона."),"Отступление не удалось. Получено "+damage+" урона.")
  }
@@ -207,7 +220,8 @@ object GameEngine {
  private fun tick(s:GameState,minutes:Int):ActionResult {
   val p=s.player
   val h=(p.hunger+max(1,minutes/180)).coerceAtMost(100);val t=(p.thirst+max(1,minutes/90)).coerceAtMost(100);val f=(p.fatigue+max(1,minutes/60)).coerceAtMost(100)
-  val hp=if(h>=90||t>=90||f>=95)max(1,p.health-1)else p.health
+  val bleeding=p.body.injuries.filter{!it.treated}.sumOf{it.bleedingPerHour}*minutes/60
+  val hp=if(h>=90||t>=90||f>=95)max(1,p.health-1-bleeding)else max(0,p.health-bleeding)
   val newTime=s.worldMinutes+minutes
   val hour=((newTime/60)%24).toInt()
   val slot=when(hour){in 6..11->"morning";in 12..17->"afternoon";else->"evening"}
