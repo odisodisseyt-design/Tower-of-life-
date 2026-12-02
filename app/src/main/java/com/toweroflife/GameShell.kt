@@ -521,14 +521,9 @@ fun GameShell(storage:GameStorage,initial:GameState,export:(String)->Unit,openUr
        aiKeyInput=value
        val detected=AiProviderCatalog.detect(value)
        if(detected!=null) {
-        val previousProviderId=aiProviderId
+        aiModel=AiProviderCatalog.modelAfterKeyDetection(aiProviderId,aiModel,detected.id)
         aiProviderId=detected.id
         aiEndpoint=detected.endpoint
-        // Detecting a key must never overwrite a model the player typed manually.
-        // Only fill the model when it is empty or still equals the previous provider default.
-        if(aiModel.isBlank() || aiModel==AiProviderCatalog.byId(previousProviderId).suggestedModel) {
-         aiModel=detected.suggestedModel
-        }
         aiDetectionStatus="Автоматически определён провайдер: "+detected.name+". Выбранная модель сохранена; при необходимости проверь её совместимость."
        } else if(value.isNotBlank()) {
         aiDetectionStatus="Не удалось надёжно определить сервис по формату ключа. Выбери провайдера вручную."
