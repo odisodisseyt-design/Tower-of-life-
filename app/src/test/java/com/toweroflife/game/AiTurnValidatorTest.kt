@@ -68,20 +68,14 @@ class AiTurnValidatorTest {
         assertTrue(result is AiProposalResult.Rejected)
     }
 
-    @Test fun npcDeathIsPersistedAndCannotBeReversed() {
+    @Test fun aiCannotArbitrarilyKillNpc() {
         val original = GameState()
-        val dead = AiTurnValidator.apply(
+        val result = AiTurnValidator.apply(
             original,
             AiTurnProposal(npcConditions = listOf(AiNpcConditionDelta("marek", "dead")))
         )
-        assertTrue(dead is AiProposalResult.Accepted)
-        val saved = (dead as AiProposalResult.Accepted).state
-        assertEquals("dead", saved.npcs.first { it.id == "marek" }.status)
-        val revive = AiTurnValidator.apply(
-            saved,
-            AiTurnProposal(npcConditions = listOf(AiNpcConditionDelta("marek", "healthy")))
-        )
-        assertTrue(revive is AiProposalResult.Rejected)
+        assertTrue(result is AiProposalResult.Rejected)
+        assertEquals(null, original.npcs.first { it.id == "marek" }.status)
     }
 
     @Test fun questCannotCompleteWithoutWorldEvidence() {
@@ -137,55 +131,26 @@ class AiTurnValidatorTest {
         assertTrue(updated.inventory.isEmpty())
     }
 
-    @Test fun destroyedLocationFactPersistsAndBlocksEntry() {
+    @Test fun aiCannotDeclareLocationDestroyedWithoutEngineEvent() {
         val result = AiTurnValidator.apply(
             GameState(),
             AiTurnProposal(worldFacts = listOf(AiWorldFact("ai_location_ravenholm_gate_destroyed", "1")))
-        )
-        assertTrue(result is AiProposalResult.Accepted)
-        val destroyed = (result as AiProposalResult.Accepted).state
-        val move = GameEngine.perform(destroyed, GameAction.Move("ravenholm_gate"))
-        assertFalse(move.success)
-        assertEquals("road_ravenholm", move.state.player.locationId)
-    }
-
-    @Test fun totalLocationDestructionKillsOrdinaryOccupantsAndPlayerInside() {
-        val occupants = WorldSeed.npcs.map { it.copy(locationId = "ravenholm_gate") }
-        val state = GameState(
-            player = Player(locationId = "ravenholm_gate"),
-            npcs = occupants
-        )
-        val result = AiTurnValidator.apply(
-            state,
-            AiTurnProposal(worldFacts = listOf(AiWorldFact("ai_location_ravenholm_gate_destroyed", "1")))
-        )
-        assertTrue(result is AiProposalResult.Accepted)
-        val destroyed = (result as AiProposalResult.Accepted).state
-        assertTrue(destroyed.npcs.all { it.status == "dead" })
-        assertFalse(destroyed.player.alive)
-        assertEquals(0, destroyed.player.health)
-        assertTrue(destroyed.gameOver)
-    }
-
-    @Test fun destructionDoesNotKillNpcsOutsideAffectedLocation() {
-        val state = GameState()
-        val result = AiTurnValidator.apply(
-            state,
-            AiTurnProposal(worldFacts = listOf(AiWorldFact("ai_location_ravenholm_gate_destroyed", "1")))
-        )
-        assertTrue(result is AiProposalResult.Accepted)
-        val updated = (result as AiProposalResult.Accepted).state
-        state.npcs.filter { it.locationId != "ravenholm_gate" }.forEach { npc ->
-            assertEquals(npc.status, updated.npcs.first { it.id == npc.id }.status)
-        }
-    }
-
-    @Test fun destroyedLocationFactMustReferenceKnownPlace() {
-        val result = AiTurnValidator.apply(
-            GameState(),
-            AiTurnProposal(worldFacts = listOf(AiWorldFact("ai_location_unknown_destroyed", "1")))
         )
         assertTrue(result is AiProposalResult.Rejected)
+    }
+
+    @Test fun aiCannotDamageEnemyWithoutDeterministicCombatAction() {
+        val state = GameState(enemy = Enemy("guard", "Стражник", 100, 100, 5, 2, 10, 3))
+        val result = AiTurnValidator.apply(state, AiTurnProposal(enemyHealthDelta = -100))
+        assertTrue(result is AiProposalResult.Rejected)
+        assertEquals(100, state.enemy?.health)
+    }
+
+    @Test fun aiCannotDamagePlayerWithoutDeterministicCombatAction() {
+        val state = GameState(player = Player(health = 100), enemy = Enemy("guard", "Стражник", 100, 100, 5, 2, 10, 3))
+        val result = AiTurnValidator.apply(state, AiTurnProposal(playerHealthDelta = -100))
+        assertTrue(result is AiProposalResult.Rejected)
+        assertEquals(100, state.player.health)
     }
 
 }
