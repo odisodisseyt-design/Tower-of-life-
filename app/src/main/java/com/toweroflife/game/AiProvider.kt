@@ -128,8 +128,8 @@ class AiProvider(context:Context) {
     val status=connection.responseCode
     val body=(if(status in 200..299)connection.inputStream else connection.errorStream)?.bufferedReader()?.use{it.readText()}.orEmpty().take(100000)
     if(status !in 200..299) {
-     val safeError=body.replace(apiKey,"[ключ скрыт]").replace(Regex("""(?i)(authorization|api[_-]?key|token)\s*[:=]\s*[^,\s"]+"""),"$1=[скрыто]").take(500)
-     return AiNarrationResult.Failure("Провайдер вернул HTTP $status"+(if(safeError.isBlank()) "." else ": "+safeError))
+     val safeError=body.replace(apiKey,"[ключ скрыт]").replace(Regex("""(?i)(authorization|api[_-]?key|token)\s*[:=]\s*[^,\s"]+"""),"$1=[скрыто]")
+     return AiNarrationResult.Failure(formatProviderHttpError(status,safeError,connection.getHeaderField("Retry-After")))
     }
     val text=JsonParser.parseString(body).asJsonObject.getAsJsonArray("choices")?.firstOrNull()?.asJsonObject
      ?.getAsJsonObject("message")?.get("content")?.asString?.trim()
@@ -153,4 +153,28 @@ class AiProvider(context:Context) {
    }finally{connection.disconnect()}
   }catch(_:Exception){AiNarrationResult.Failure("Не удалось получить повествование. Проверь подключение и настройки провайдера.")}
  }
+}
+
+
+/** Converts OpenAI-compatible provider errors into actionable, secret-safe diagnostics. */
+internal fun formatProviderHttpError(status: Int, body: String, retryAfter: String? = null): String {
+    val root = runCatching { JsonParser.parseString(body).asJsonObject }.getOrNull()
+    val error = root?.getAsJsonObject("error")
+    val message = error?.get("message")?.takeIf { it.isJsonPrimitive }?.asString
+        ?: body.take(450).ifBlank { "нет подробностей от провайдера" }
+    val metadata = error?.getAsJsonObject("metadata")
+    val source = metadata?.get("limit_source")?.takeIf { it.isJsonPrimitive }?.asString
+    return when {
+        status == 402 && source == "openrouter_in_flight_budget" ->
+            "OpenRouter временно исчерпал бюджет одновременных запросов. Подожди ${retryAfter ?: "несколько"} сек. и повтори. Подробности: $message"
+        status == 402 && source == "openrouter_key_limit" ->
+            "OpenRouter: исчерпан лимит расходов этого API-ключа. Измени лимит ключа. Подробности: $message"
+        status == 402 ->
+            "OpenRouter/провайдер отклонил оплату (HTTP 402): обычно закончились кредиты на аккаунте или лимит ключа. Проверь баланс, лимит ключа и стоимость выбранной модели. Подробности: $message"
+        status == 401 -> "HTTP 401: ключ неверный, отключён или не передан. Проверь API-ключ. Подробности: $message"
+        status == 403 -> "HTTP 403: доступ запрещён настройками аккаунта, модели или провайдера. Подробности: $message"
+        status == 404 -> "HTTP 404: модель или API endpoint не найдены. Проверь точное имя модели и адрес API. Подробности: $message"
+        status == 429 -> "HTTP 429: превышен лимит запросов. Подожди и повтори. Подробности: $message"
+        else -> "Провайдер вернул HTTP $status: $message"
+    }.take(1000)
 }
