@@ -23,6 +23,8 @@ jobs:
         run: gradle assembleDebug
       - name: Run unit tests
         run: gradle testDebugUnitTest
+      - name: Run Android lint
+        run: gradle lintDebug
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
