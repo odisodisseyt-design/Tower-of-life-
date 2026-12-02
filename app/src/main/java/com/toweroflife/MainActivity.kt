@@ -24,7 +24,9 @@ class MainActivity:ComponentActivity() {
  override fun onCreate(savedInstanceState:Bundle?) {
   super.onCreate(savedInstanceState)
   val storage=GameStorage(this)
-  var initial=storage.load("main")
+  val prefs=getSharedPreferences("tower_save",MODE_PRIVATE)
+  val requestedSlot=prefs.getString("last_slot","main") ?: "main"
+  var initial=storage.load(requestedSlot) ?: storage.load("main")
   if(initial==null) {
    val old=getSharedPreferences("tower_save",MODE_PRIVATE)
    val oldName=old.getString("name","") ?: ""
@@ -37,6 +39,7 @@ class MainActivity:ComponentActivity() {
    storage.save(initial,oldName.ifBlank{"Новое сохранение"})
   }
   val loaded=initial
+  prefs.edit().putString("last_slot",loaded!!.saveId).apply()
   setContent {
    MaterialTheme(colorScheme=darkColorScheme(primary=Gold,secondary=Green,background=Night,surface=Card,onPrimary=Night,onBackground=Paper,onSurface=Paper)) {
     GameShell(
