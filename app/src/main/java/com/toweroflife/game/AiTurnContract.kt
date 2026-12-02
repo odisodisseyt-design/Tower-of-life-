@@ -37,6 +37,25 @@ object AiTurnValidator {
     private const val MAX_STACK_DELTA = 20
     private const val MAX_MEMORY_NOTES = 8
 
+    private fun levelUp(player: Player): Player {
+        var experience = player.experience
+        var level = player.level
+        var points = player.unspentPoints
+        while (experience >= level * 100) {
+            experience -= level * 100
+            level += 1
+            points += 2
+        }
+        if (level == player.level) return player
+        return player.copy(
+            experience = experience,
+            level = level,
+            unspentPoints = points,
+            maxHealth = 100 + (level - 1) * 5,
+            health = (player.health + 5).coerceAtMost(100 + (level - 1) * 5)
+        )
+    }
+
     fun apply(state: GameState, proposal: AiTurnProposal): AiProposalResult {
         if (proposal.narrative.length > 6000) return AiProposalResult.Rejected("Слишком длинное повествование.")
         if (proposal.outcome !in setOf("success", "partial", "failure", "clarification", "uncertain"))
@@ -84,7 +103,13 @@ object AiTurnValidator {
             val currentEnemy = enemy ?: return AiProposalResult.Rejected("Нет противника для изменения здоровья.")
             val remainingHealth = (currentEnemy.health + proposal.enemyHealthDelta).coerceIn(0, currentEnemy.maxHealth)
             if (remainingHealth == 0) {
-                player = player.copy(experience = player.experience + currentEnemy.exp, gold = player.gold + currentEnemy.gold)
+                player = levelUp(player.copy(experience = player.experience + currentEnemy.exp, gold = player.gold + currentEnemy.gold))
+                flags = flags.filterNot { it.key == "defeated_" + player.locationId } +
+                    WorldFlag("defeated_" + player.locationId, "1")
+                if (currentEnemy.lootItemId != null) {
+                    flags = flags.filterNot { it.key == "loot_" + player.locationId } +
+                        WorldFlag("loot_" + player.locationId, "1")
+                }
                 enemy = null
             } else {
                 enemy = currentEnemy.copy(health = remainingHealth)
