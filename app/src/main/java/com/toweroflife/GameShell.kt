@@ -236,7 +236,7 @@ fun GameShell(storage:GameStorage,initial:GameState,export:(String)->Unit,openUr
   if(state.enemy!=null) {
    val parsed=GameCommandParser.parse(raw,state)
    val combatAction=parsed.action
-   if(combatAction is GameAction.Attack || combatAction==GameAction.Flee) {
+   if(combatAction!=null && (combatAction is GameAction.Attack || combatAction==GameAction.Flee)) {
     act(combatAction,raw)
     return
    }
