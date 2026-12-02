@@ -9,7 +9,7 @@ on:
       tag:
         description: "Release tag to publish (for example v0.2.0)"
         required: true
-        default: "v0.2.0"
+        default: "v0.3.0"
 
 permissions:
   contents: write
@@ -31,6 +31,12 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
+
+      - name: Run regression tests
+        run: gradle testDebugUnitTest
+
+      - name: Run Android lint
+        run: gradle lintDebug
 
       - name: Build APK
         run: gradle assembleDebug
