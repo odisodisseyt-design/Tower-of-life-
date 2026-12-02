@@ -156,6 +156,29 @@ fun GameShell(storage:GameStorage,initial:GameState,export:(String)->Unit,openUr
      rememberActiveSave(updated.saveId)
      if(npcId!=null) conversationHistory=history+"NPC: "+result.text
     }
+   } else if(result is AiNarrationResult.TurnSuccess) {
+    aiNarrationError=""
+    if(state.saveId==targetState.saveId &&
+     state.turn==targetState.turn &&
+     state.journal.lastOrNull()?.id==targetState.journal.lastOrNull()?.id) {
+     when(val validation=AiTurnValidator.apply(targetState,result.proposal)) {
+      is AiProposalResult.Accepted -> {
+       state=validation.state
+       storage.save(validation.state,validation.state.player.name)
+       rememberActiveSave(validation.state.saveId)
+       notice=when(result.proposal.outcome) {
+        "clarification" -> result.proposal.clarification ?: "Мастеру нужно уточнение."
+        "failure" -> result.proposal.narrative
+        else -> result.proposal.narrative
+       }
+      }
+      is AiProposalResult.Rejected -> {
+       aiNarrationError="Ход отклонён проверкой мира: "+validation.reason+" Повтори действие или уточни его."
+      }
+     }
+    } else {
+     aiNarrationError="Ответ устарел: состояние игры уже изменилось. Повтори действие."
+    }
    } else if(result is AiNarrationResult.Failure) {
     aiNarrationError=result.reason+" Ход не выполнен: проверь подключение и повтори действие."
    }
