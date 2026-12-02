@@ -128,6 +128,16 @@ object AiTurnValidator {
             return AiProposalResult.Rejected("Списание золота без покупки не подтверждено.")
         }
 
+        if (proposal.playerHealthDelta > 0) {
+            val healingAvailable = negativeInventory.sumOf { change ->
+                val item = state.inventory.firstOrNull { it.id == change.itemId }
+                    ?: return@sumOf 0
+                item.healing * minOf(-change.quantityDelta, item.quantity)
+            }
+            if (proposal.playerHealthDelta > healingAvailable)
+                return AiProposalResult.Rejected("Восстановление здоровья требует расходуемого лечебного предмета или действия движка.")
+        }
+
         val newGold = player.gold + proposal.goldDelta
         if (newGold < 0) return AiProposalResult.Rejected("Недостаточно золота.")
         val newHealth = (player.health + proposal.playerHealthDelta).coerceIn(0, player.maxHealth)
