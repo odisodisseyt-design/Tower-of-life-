@@ -1,0 +1,131 @@
+package com.toweroflife.game
+
+/**
+ * Typed proposal returned by the AI game master.
+ *
+ * The model never writes GameState directly. Every field is optional and is
+ * validated against the current save before an immutable replacement is made.
+ */
+data class AiTurnProposal(
+    val narrative: String = "",
+    val outcome: String = "uncertain",
+    val clarification: String? = null,
+    val locationId: String? = null,
+    val goldDelta: Int = 0,
+    val inventory: List<AiInventoryDelta> = emptyList(),
+    val npcRelations: List<AiNpcRelationDelta> = emptyList(),
+    val questChanges: List<AiQuestDelta> = emptyList(),
+    val worldFacts: List<AiWorldFact> = emptyList(),
+    val memoryNotes: List<String> = emptyList()
+)
+
+data class AiInventoryDelta(val itemId: String, val quantityDelta: Int)
+data class AiNpcRelationDelta(val npcId: String, val delta: Int)
+data class AiQuestDelta(val questId: String, val status: String)
+data class AiWorldFact(val key: String, val value: String)
+
+/** A rejected proposal is discarded as a whole; partial mutation is forbidden. */
+sealed class AiProposalResult {
+    data class Accepted(val state: GameState) : AiProposalResult()
+    data class Rejected(val reason: String) : AiProposalResult()
+}
+
+object AiTurnValidator {
+    private const val MAX_GOLD_DELTA = 500
+    private const val MAX_STACK_DELTA = 20
+    private const val MAX_MEMORY_NOTES = 8
+
+    fun apply(state: GameState, proposal: AiTurnProposal): AiProposalResult {
+        if (proposal.narrative.length > 6000) return AiProposalResult.Rejected("Слишком длинное повествование.")
+        if (proposal.goldDelta !in -MAX_GOLD_DELTA..MAX_GOLD_DELTA)
+            return AiProposalResult.Rejected("Недопустимое изменение золота.")
+        if (proposal.inventory.size > 12 || proposal.npcRelations.size > 12 ||
+            proposal.questChanges.size > 12 || proposal.worldFacts.size > 20 ||
+            proposal.memoryNotes.size > MAX_MEMORY_NOTES)
+            return AiProposalResult.Rejected("Слишком много изменений за один ход.")
+
+        var player = state.player
+        var inventory = state.inventory
+        var npcs = state.npcs
+        var quests = state.quests
+        var flags = state.flags
+
+        if (proposal.locationId != null) {
+            val current = state.locations.firstOrNull { it.id == player.locationId }
+                ?: return AiProposalResult.Rejected("Текущее место не найдено.")
+            val destination = state.locations.firstOrNull { it.id == proposal.locationId }
+                ?: return AiProposalResult.Rejected("Неизвестная локация.")
+            if (destination.id != current.id && destination.id !in current.exits)
+                return AiProposalResult.Rejected("Переход не подтверждён картой мира.")
+            if (state.enemy != null && destination.id != current.id)
+                return AiProposalResult.Rejected("Нельзя менять локацию во время боя.")
+            player = player.copy(locationId = destination.id)
+        }
+
+        val newGold = player.gold + proposal.goldDelta
+        if (newGold < 0) return AiProposalResult.Rejected("Недостаточно золота.")
+        player = player.copy(gold = newGold)
+
+        for (change in proposal.inventory) {
+            if (change.itemId.isBlank() || change.quantityDelta == 0 ||
+                change.quantityDelta !in -MAX_STACK_DELTA..MAX_STACK_DELTA)
+                return AiProposalResult.Rejected("Некорректное изменение инвентаря.")
+            val existing = inventory.firstOrNull { it.id == change.itemId }
+            if (change.quantityDelta < 0 && (existing == null || existing.quantity < -change.quantityDelta))
+                return AiProposalResult.Rejected("Предмет отсутствует или его недостаточно.")
+            if (change.quantityDelta > 0) {
+                val template = (WorldSeed.starterItems + WorldSeed.marketItems).firstOrNull { it.id == change.itemId }
+                    ?: return AiProposalResult.Rejected("ИИ не может создавать неизвестные предметы.")
+                if (existing == null) inventory = inventory + template.copy(quantity = change.quantityDelta)
+                else inventory = inventory.map { if (it.id == change.itemId) it.copy(quantity = it.quantity + change.quantityDelta) else it }
+            } else {
+                inventory = if (existing!!.quantity == -change.quantityDelta) inventory - existing
+                    else inventory.map { if (it.id == change.itemId) it.copy(quantity = it.quantity + change.quantityDelta) else it }
+            }
+        }
+        if (inventory.size > 20 || inventory.sumOf { it.weight * it.quantity } > 18.0 ||
+            inventory.sumOf { it.volume * it.quantity } > 22.0)
+            return AiProposalResult.Rejected("Изменения превышают вместимость инвентаря.")
+
+        for (change in proposal.npcRelations) {
+            if (change.delta !in -10..10) return AiProposalResult.Rejected("Недопустимое изменение отношения NPC.")
+            if (npcs.none { it.id == change.npcId }) return AiProposalResult.Rejected("Неизвестный NPC.")
+            npcs = npcs.map { if (it.id == change.npcId) it.copy(relation = (it.relation + change.delta).coerceIn(-100, 100)) else it }
+        }
+
+        for (change in proposal.questChanges) {
+            if (change.status !in setOf("available", "active", "completed", "failed"))
+                return AiProposalResult.Rejected("Недопустимый статус задания.")
+            if (quests.none { it.id == change.questId }) return AiProposalResult.Rejected("Неизвестное задание.")
+            val old = quests.first { it.id == change.questId }
+            val allowed = when (old.status) {
+                "available" -> setOf("available", "active")
+                "active" -> setOf("active", "completed", "failed")
+                else -> setOf(old.status)
+            }
+            if (change.status !in allowed) return AiProposalResult.Rejected("Недопустимый переход статуса задания.")
+            quests = quests.map { if (it.id == change.questId) it.copy(status = change.status) else it }
+        }
+
+        for (fact in proposal.worldFacts) {
+            if (!fact.key.matches(Regex("ai_[a-zA-Z0-9_.-]{1,60}")) || fact.value.length > 300)
+                return AiProposalResult.Rejected("Недопустимый факт мира.")
+            flags = flags.filterNot { it.key == fact.key } + WorldFlag(fact.key, fact.value)
+        }
+
+        val now = System.currentTimeMillis()
+        val notes = proposal.memoryNotes.map { it.trim() }.filter { it.isNotEmpty() && it.length <= 300 }
+        val journal = if (proposal.narrative.isBlank()) state.journal else
+            (state.journal + JournalEntry("ai_" + java.util.UUID.randomUUID(), "Ход мастера", proposal.narrative, now)).takeLast(300)
+        val memoryEntries = notes.mapIndexed { index, note ->
+            JournalEntry("memory_" + now + "_" + index, "Память мира", note, now)
+        }
+        val updated = state.copy(
+            player = player, inventory = inventory, npcs = npcs, quests = quests, flags = flags,
+            discovered = (state.discovered + listOfNotNull(proposal.locationId)).distinct(),
+            journal = (journal + memoryEntries).takeLast(300),
+            turn = state.turn + 1
+        )
+        return AiProposalResult.Accepted(updated)
+    }
+}
