@@ -141,7 +141,7 @@ fun GameShell(storage:GameStorage,initial:GameState,export:(String)->Unit,openUr
       Text("ДОСТУПНЫЕ ПУТИ",color=Color(0xFFE2BD78),fontWeight=FontWeight.Bold)
       loc?.exits.orEmpty().forEach { id->val dest=state.locations.firstOrNull{it.id==id}?:return@forEach;GameActionRow(dest.name,dest.description){act(GameAction.Move(id))} }
       if(p.locationId=="forest_edge"&&!state.flags.any{it.key=="herbs"})GameActionRow("Собрать лунную мяту","Три пучка лекарственной травы"){act(GameAction.Pickup("moon_mint"))}
-      if(state.flags.any{it.key=="beast_defeated"}&&!state.flags.any{it.key=="claw"})GameActionRow("Осмотреть останки","Забрать осколок когтя"){act(GameAction.Pickup("claw_fragment"))}
+      if(state.flags.any{it.key=="loot_"+p.locationId}&&!state.flags.any{it.key=="collected_"+p.locationId})GameActionRow("Осмотреть останки","Собрать пригодные материалы с поверженного существа"){act(GameAction.Pickup("loot"))}
       if(loc?.safe==true)GameButton("ОТДОХНУТЬ"){act(GameAction.Rest)}
       GameButton("ПОДОЖДАТЬ 30 МИНУТ"){act(GameAction.Wait)}
      }
