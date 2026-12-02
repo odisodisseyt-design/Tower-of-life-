@@ -27,6 +27,8 @@ class GameCommandParserTest {
         val s = state().copy(enemy = Enemy("wolf", "Волк", 20, 20, 5, 1, 5, 2))
         assertEquals(GameAction.Attack("heavy"), GameCommandParser.parse("Сильный удар", s).action)
         assertEquals(GameAction.Attack("quick"), GameCommandParser.parse("Быстро атаковать", s).action)
+        assertEquals(GameAction.Attack("careful"), GameCommandParser.parse("Бью волка", s).action)
+        assertEquals(GameAction.Attack("heavy"), GameCommandParser.parse("Рублю врага тяжёлым ударом", s).action)
         assertNull(GameCommandParser.parse("Атаковать", state()).action)
     }
 
