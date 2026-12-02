@@ -31,6 +31,12 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import java.net.HttpURLConnection
 import java.net.URL
+import com.toweroflife.game.GameState
+import com.toweroflife.game.GameStorage
+import com.toweroflife.game.Player
+import com.toweroflife.game.WorldFlag
+import com.toweroflife.game.WorldSeed
+import com.google.gson.Gson
 
 private val Night = Color(0xFF0B1018)
 private val Deep = Color(0xFF111B28)
@@ -45,16 +51,22 @@ private val Green = Color(0xFF8DAE91)
 class MainActivity : ComponentActivity() {
  override fun onCreate(savedInstanceState: Bundle?) {
   super.onCreate(savedInstanceState)
-  val prefs = getSharedPreferences("tower_save", MODE_PRIVATE)
+  val storage=GameStorage(this)
+  var initial=storage.load("main")
+  if(initial==null) {
+   val old=getSharedPreferences("tower_save",MODE_PRIVATE)
+   val oldName=old.getString("name","") ?: ""
+   val oldClass=old.getString("class","") ?: ""
+   initial=GameState(player=Player(name=oldName.ifBlank{"Путник"},className=oldClass.ifBlank{"Искатель"}),inventory=WorldSeed.starterItems)
+   if(oldName.isNotBlank()) initial=initial.copy(flags=listOf(WorldFlag("character_created","1")))
+   storage.save(initial)
+  }
   setContent {
-   MaterialTheme(colorScheme = darkColorScheme(primary=Gold, secondary=Green, background=Night, surface=Card, onPrimary=Night, onBackground=Paper, onSurface=Paper)) {
-    TowerApp(
-     savedName=prefs.getString("name","") ?: "",
-     savedClass=prefs.getString("class","") ?: "",
-     savedLog=prefs.getString("log","") ?: "",
-     onSave={ n,c,l -> prefs.edit().putString("name",n).putString("class",c).putString("log",l).apply() },
-     openUrl={ url -> startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
-    )
+   MaterialTheme(colorScheme=darkColorScheme(primary=Gold,secondary=Green,background=Night,surface=Card,onPrimary=Night,onBackground=Paper,onSurface=Paper)) {
+    GameShell(storage,initial!!,export={json->
+     val send=Intent(Intent.ACTION_SEND).apply { type="application/json";putExtra(Intent.EXTRA_SUBJECT,"Сохранение — Башня жизни");putExtra(Intent.EXTRA_TEXT,json) }
+     startActivity(Intent.createChooser(send,"Экспорт сохранения"))
+    })
    }
   }
  }
