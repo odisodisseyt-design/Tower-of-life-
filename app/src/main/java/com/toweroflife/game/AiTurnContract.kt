@@ -41,6 +41,11 @@ object AiTurnValidator {
         if (proposal.narrative.length > 6000) return AiProposalResult.Rejected("Слишком длинное повествование.")
         if (proposal.outcome !in setOf("success", "partial", "failure", "clarification", "uncertain"))
             return AiProposalResult.Rejected("Неизвестный исход хода.")
+        if (proposal.outcome in setOf("failure", "clarification") &&
+            (proposal.playerHealthDelta != 0 || proposal.enemyHealthDelta != 0 ||
+             proposal.locationId != null || proposal.goldDelta != 0 || proposal.inventory.isNotEmpty() ||
+             proposal.npcRelations.isNotEmpty() || proposal.questChanges.isNotEmpty() || proposal.worldFacts.isNotEmpty()))
+            return AiProposalResult.Rejected("Неудачный или уточняющий ход не может менять состояние мира.")
         if ((proposal.clarification?.length ?: 0) > 800)
             return AiProposalResult.Rejected("Слишком длинный уточняющий вопрос.")
         if (proposal.playerHealthDelta !in -100..100 || proposal.enemyHealthDelta !in -1000..1000)
