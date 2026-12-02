@@ -16,6 +16,7 @@ data class AiTurnProposal(
     val goldDelta: Int = 0,
     val inventory: List<AiInventoryDelta> = emptyList(),
     val npcRelations: List<AiNpcRelationDelta> = emptyList(),
+    val npcConditions: List<AiNpcConditionDelta> = emptyList(),
     val questChanges: List<AiQuestDelta> = emptyList(),
     val worldFacts: List<AiWorldFact> = emptyList(),
     val memoryNotes: List<String> = emptyList()
@@ -23,6 +24,7 @@ data class AiTurnProposal(
 
 data class AiInventoryDelta(val itemId: String, val quantityDelta: Int)
 data class AiNpcRelationDelta(val npcId: String, val delta: Int)
+data class AiNpcConditionDelta(val npcId: String, val status: String)
 data class AiQuestDelta(val questId: String, val status: String)
 data class AiWorldFact(val key: String, val value: String)
 
@@ -63,7 +65,7 @@ object AiTurnValidator {
         if (proposal.outcome in setOf("failure", "clarification") &&
             (proposal.playerHealthDelta != 0 || proposal.enemyHealthDelta != 0 ||
              proposal.locationId != null || proposal.goldDelta != 0 || proposal.inventory.isNotEmpty() ||
-             proposal.npcRelations.isNotEmpty() || proposal.questChanges.isNotEmpty() || proposal.worldFacts.isNotEmpty()))
+             proposal.npcRelations.isNotEmpty() || proposal.npcConditions.isNotEmpty() || proposal.questChanges.isNotEmpty() || proposal.worldFacts.isNotEmpty()))
             return AiProposalResult.Rejected("Неудачный или уточняющий ход не может менять состояние мира.")
         if ((proposal.clarification?.length ?: 0) > 800)
             return AiProposalResult.Rejected("Слишком длинный уточняющий вопрос.")
@@ -71,7 +73,7 @@ object AiTurnValidator {
             return AiProposalResult.Rejected("Недопустимое изменение здоровья.")
         if (proposal.goldDelta !in -MAX_GOLD_DELTA..MAX_GOLD_DELTA)
             return AiProposalResult.Rejected("Недопустимое изменение золота.")
-        if (proposal.inventory.size > 12 || proposal.npcRelations.size > 12 ||
+        if (proposal.inventory.size > 12 || proposal.npcRelations.size > 12 || proposal.npcConditions.size > 12 ||
             proposal.questChanges.size > 12 || proposal.worldFacts.size > 20 ||
             proposal.memoryNotes.size > MAX_MEMORY_NOTES)
             return AiProposalResult.Rejected("Слишком много изменений за один ход.")
@@ -167,6 +169,16 @@ object AiTurnValidator {
             if (change.delta !in -10..10) return AiProposalResult.Rejected("Недопустимое изменение отношения NPC.")
             if (npcs.none { it.id == change.npcId }) return AiProposalResult.Rejected("Неизвестный NPC.")
             npcs = npcs.map { if (it.id == change.npcId) it.copy(relation = (it.relation + change.delta).coerceIn(-100, 100)) else it }
+        }
+
+        for (change in proposal.npcConditions) {
+            if (change.status !in setOf("dead", "unconscious", "injured", "healthy"))
+                return AiProposalResult.Rejected("Недопустимое состояние NPC.")
+            val npc = npcs.firstOrNull { it.id == change.npcId }
+                ?: return AiProposalResult.Rejected("Неизвестный NPC.")
+            if (npc.status == "dead" && change.status != "dead")
+                return AiProposalResult.Rejected("Нельзя самовольно возвращать погибшего NPC к жизни.")
+            npcs = npcs.map { if (it.id == change.npcId) it.copy(status = change.status) else it }
         }
 
         for (change in proposal.questChanges) {
