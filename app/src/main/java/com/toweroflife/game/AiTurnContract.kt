@@ -243,6 +243,18 @@ object AiTurnValidator {
                 (state.locations.none { it.id == destroyedLocation.groupValues[1] } || fact.value != "1"))
                 return AiProposalResult.Rejected("Разрушение должно ссылаться на существующую локацию и иметь подтверждённое значение.")
             flags = flags.filterNot { it.key == fact.key } + WorldFlag(fact.key, fact.value)
+            // A location marked as completely destroyed cannot retain ordinary
+            // occupants. Persist the casualty state in the save, not just in prose.
+            if (destroyedLocation != null) {
+                val locationId = destroyedLocation.groupValues[1]
+                npcs = npcs.map { npc ->
+                    if (npc.locationId == locationId && npc.status != "dead") npc.copy(status = "dead") else npc
+                }
+                if (player.locationId == locationId) {
+                    player = player.copy(health = 0, alive = false)
+                    enemy = null
+                }
+            }
         }
 
         val now = System.currentTimeMillis()
