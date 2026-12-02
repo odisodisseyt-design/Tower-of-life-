@@ -175,7 +175,7 @@ class GameEngineTest {
  @Test fun lethalAttackEndsCombatBeforeEnemyCanRetaliate() {
   val s=fresh().copy(
    player=fresh().player.copy(health=73),
-   enemy=Enemy("fragile","Раненый противник",1,1,99,0,50,20)
+   enemy=Enemy("fragile","Раненый противник",1,1,99,0,0,20)
   )
   val result=GameEngine.perform(s,GameAction.Attack("careful"))
   assertNull(result.state.enemy)
