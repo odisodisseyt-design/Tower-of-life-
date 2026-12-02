@@ -259,7 +259,7 @@ private fun WorldScreen(log:String,onAction:(String,String)->Unit) {
   Text("Равенхольм",color=Paper,fontSize=20.sp,fontWeight=FontWeight.Bold)
   Text("Небольшой многорасовый город на границе Империи Арден. Здесь есть рынок, таверны, гильдия искателей, кузница, храм и гарнизон.",color=Quiet,fontSize=13.sp,lineHeight=19.sp)
   Spacer(Modifier.height(12.dp))
-  GoldButton("ИССЛЕДОВАТЬ ОКРЕСТНОСТИ") { onAction("Изучить окрестности Равенхольма","Ты отмечаешь на карте городские ворота, тракт, лесную кромку и старую дорогу к руинам. Подробная карта будет открываться по мере исследования.") }
+  GoldButton("ИССЛЕДОВАТЬ ОКРЕСТНОСТИ", onClick = { onAction("Изучить окрестности Равенхольма","Ты отмечаешь на карте городские ворота, тракт, лесную кромку и старую дорогу к руинам. Подробная карта будет открываться по мере исследования.") })
  }
 }
 
@@ -301,7 +301,7 @@ private fun SettingsScreen(state:String,checking:Boolean,checked:Boolean,release
   Text("Башня жизни · 0.2.0",color=Paper,fontSize=19.sp,fontWeight=FontWeight.Bold)
   Text("Проверка выполняется по списку GitHub Releases, а не через endpoint latest. Это позволяет корректно показать и пустой список релизов.",color=Quiet,fontSize=12.sp,lineHeight=18.sp)
   Spacer(Modifier.height(12.dp))
-  GoldButton(if(checking) "ПРОВЕРКА…" else "ПРОВЕРИТЬ ОБНОВЛЕНИЯ",onCheck,enabled=!checking)
+  GoldButton(if(checking) "ПРОВЕРКА…" else "ПРОВЕРИТЬ ОБНОВЛЕНИЯ", onClick=onCheck, enabled=!checking)
   Spacer(Modifier.height(10.dp))
   Text(state,color=if(checked && releases.isNotEmpty()) Green else Quiet,fontSize=12.sp,lineHeight=18.sp)
  }
@@ -312,7 +312,7 @@ private fun SettingsScreen(state:String,checking:Boolean,checked:Boolean,release
    Text(release.title,color=Paper,fontSize=17.sp,fontWeight=FontWeight.Bold)
    if(release.notes.isNotBlank()) Text(release.notes.take(500),color=Quiet,fontSize=12.sp,lineHeight=17.sp)
    Spacer(Modifier.height(10.dp))
-   if(release.apk.isNotBlank()) GoldButton("СКАЧАТЬ APK") { openUrl(release.apk) }
+   if(release.apk.isNotBlank()) GoldButton("СКАЧАТЬ APK", onClick = { openUrl(release.apk) })
    else OutlinedButton(onClick={openUrl(release.page)},modifier=Modifier.fillMaxWidth()) { Text("ОТКРЫТЬ РЕЛИЗ НА GITHUB") }
   }
  }
