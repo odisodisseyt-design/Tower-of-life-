@@ -65,6 +65,7 @@ object GameEngine {
   if(s.enemy!=null) return ActionResult(s,"Сначала нужно разобраться с противником или отступить.",false)
   val here=s.locations.firstOrNull{it.id==s.player.locationId} ?: return ActionResult(s,"Текущее место не найдено.",false)
   if(id !in here.exits) return ActionResult(s,"Отсюда нет такого пути.",false)
+  if(flag(s,"ai_location_"+id+"_destroyed")) return ActionResult(s,"Этот путь ведёт к разрушенному месту. Прежнего прохода больше нет.",false)
   val to=s.locations.first{it.id==id}
   var n=tick(s.copy(player=train(s.player.copy(locationId=id),"exploration","Исследование"),discovered=(s.discovered+id).distinct()),if(to.danger>0)20 else 10).state
   var msg="Ты прибываешь: "+to.name+". "+to.description
