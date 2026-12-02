@@ -48,9 +48,12 @@ fun GameShell(storage:GameStorage,initial:GameState,export:(String)->Unit,openUr
  val aiProvider=remember { AiProvider(context) }
  val aiPrefs=remember { context.getSharedPreferences("ai_provider_settings",0) }
  val coroutineScope= rememberCoroutineScope()
- var aiEndpoint by remember { mutableStateOf(aiPrefs.getString("endpoint","https://api.openai.com/v1/chat/completions") ?: "https://api.openai.com/v1/chat/completions") }
- var aiModel by remember { mutableStateOf(aiPrefs.getString("model","") ?: "") }
+ var aiProviderId by remember { mutableStateOf(aiPrefs.getString("provider_id","openai") ?: "openai") }
+ var aiEndpoint by remember { mutableStateOf(aiPrefs.getString("endpoint",AiProviderCatalog.byId(aiPrefs.getString("provider_id","openai") ?: "openai").endpoint) ?: AiProviderCatalog.byId("openai").endpoint) }
+ var aiModel by remember { mutableStateOf(aiPrefs.getString("model","gpt-4.1-mini") ?: "gpt-4.1-mini") }
  var aiKeyInput by remember { mutableStateOf("") }
+ var providerMenuExpanded by remember { mutableStateOf(false) }
+ var aiDetectionStatus by remember { mutableStateOf("Вставь ключ: приложение определит провайдера, если формат ключа это позволяет.") }
  var aiBusy by remember { mutableStateOf(false) }
  var aiNarrating by remember { mutableStateOf(false) }
  var aiNarrationError by remember { mutableStateOf("") }
@@ -453,9 +456,43 @@ fun GameShell(storage:GameStorage,initial:GameState,export:(String)->Unit,openUr
      Text("ПОВЕСТВОВАНИЕ С ИИ",color=Color(0xFFE2BD78),fontWeight=FontWeight.Bold)
      Text("Необязательный сетевой рассказчик. Игровые правила, проверки и результаты всегда определяет движок. Без ключа игра работает как обычно.",color=Color(0xFF9EADBE),fontSize=12.sp)
      GameCard {
-      GameField(aiEndpoint,{aiEndpoint=it},"OpenAI-compatible endpoint")
-      GameField(aiModel,{aiModel=it},"Название модели")
-      OutlinedTextField(value=aiKeyInput,onValueChange={aiKeyInput=it},label={Text("API-ключ (ввод скрыт)")},modifier=Modifier.fillMaxWidth().padding(vertical=3.dp),singleLine=true,visualTransformation=PasswordVisualTransformation())
+      Text("ПРОВАЙДЕР",color=Color(0xFFE2BD78),fontWeight=FontWeight.Bold)
+      Text("Автоопределение работает по уникальным префиксам. Если формат ключа общий, выбери сервис вручную — ключ никуда не отправляется для определения.",color=Color(0xFF9EADBE),fontSize=12.sp)
+      Box {
+       OutlinedButton(onClick={providerMenuExpanded=true},modifier=Modifier.fillMaxWidth()) {
+        Text(AiProviderCatalog.byId(aiProviderId).name+"  ▾",color=Color(0xFFE7E0D3))
+       }
+       DropdownMenu(expanded=providerMenuExpanded,onDismissRequest={providerMenuExpanded=false},modifier=Modifier.heightIn(max=360.dp)) {
+        AiProviderCatalog.presets.forEach { preset ->
+         DropdownMenuItem(text={Text(preset.name)},onClick={
+          aiProviderId=preset.id
+          if(preset.id!="custom") {
+           aiEndpoint=preset.endpoint
+           if(preset.suggestedModel.isNotBlank()) aiModel=preset.suggestedModel
+          }
+          aiDetectionStatus=if(preset.note.isBlank()) "Выбран провайдер: "+preset.name else preset.note
+          providerMenuExpanded=false
+         })
+        }
+       }
+      }
+      Text(aiDetectionStatus,color=Color(0xFF9EADBE),fontSize=11.sp,modifier=Modifier.padding(top=4.dp))
+      GameField(aiEndpoint,{aiEndpoint=it},"API endpoint")
+      GameField(aiModel,{aiModel=it},"Модель")
+      OutlinedTextField(value=aiKeyInput,onValueChange={value->
+       aiKeyInput=value
+       val detected=AiProviderCatalog.detect(value)
+       if(detected!=null) {
+        aiProviderId=detected.id
+        aiEndpoint=detected.endpoint
+        aiModel=detected.suggestedModel
+        aiDetectionStatus="Автоматически определён провайдер: "+detected.name+". Проверь модель перед сохранением."
+       } else if(value.isNotBlank()) {
+        aiDetectionStatus="Не удалось надёжно определить сервис по формату ключа. Выбери провайдера вручную."
+       } else {
+        aiDetectionStatus="Вставь ключ: приложение определит провайдера, если формат ключа это позволяет."
+       }
+      },label={Text("API-ключ (ввод скрыт)")},modifier=Modifier.fillMaxWidth().padding(vertical=3.dp),singleLine=true,visualTransformation=PasswordVisualTransformation())
       Text(if(aiProvider.hasApiKey())"Ключ сохранён в Android Keystore (зашифрован)." else "API-ключ не сохранён.",color=Color(0xFF9EADBE),fontSize=11.sp)
       GameButton("СОХРАНИТЬ НАСТРОЙКИ И КЛЮЧ",enabled=!aiBusy && aiEndpoint.isNotBlank() && aiModel.isNotBlank()) {
        val endpoint=aiEndpoint.trim()
@@ -463,7 +500,7 @@ fun GameShell(storage:GameStorage,initial:GameState,export:(String)->Unit,openUr
        if(!valid) aiStatus="Нужен HTTPS endpoint. HTTP разрешён только для localhost/эмулятора."
        else if(aiKeyInput.isNotBlank()) {
         runCatching { aiProvider.saveApiKey(aiKeyInput.trim()); aiKeyInput="" }
-         .onSuccess { aiPrefs.edit().putString("endpoint",endpoint).putString("model",aiModel.trim()).apply();aiStatus="Настройки и ключ сохранены." }
+         .onSuccess { aiPrefs.edit().putString("provider_id",aiProviderId).putString("endpoint",endpoint).putString("model",aiModel.trim()).apply();aiStatus="Настройки и ключ сохранены." }
          .onFailure { aiStatus="Не удалось безопасно сохранить ключ." }
        } else {
         aiPrefs.edit().putString("endpoint",endpoint).putString("model",aiModel.trim()).apply()
