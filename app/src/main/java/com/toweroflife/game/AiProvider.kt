@@ -95,7 +95,7 @@ class AiProvider(context:Context) {
     })
    }
    val connection=(URL(settings.endpoint).openConnection() as HttpURLConnection).apply{
-    requestMethod="POST";connectTimeout=settings.timeoutMillis.coerceIn(3000,60000);readTimeout=settings.timeoutMillis.coerceIn(3000,60000)
+    requestMethod="POST";instanceFollowRedirects=false;connectTimeout=settings.timeoutMillis.coerceIn(3000,60000);readTimeout=settings.timeoutMillis.coerceIn(3000,60000)
     doOutput=true;setRequestProperty("Authorization","Bearer $apiKey");setRequestProperty("Content-Type","application/json; charset=utf-8")
    }
    try{
