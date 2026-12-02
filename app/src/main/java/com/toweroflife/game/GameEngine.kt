@@ -47,6 +47,7 @@ object GameEngine {
  private fun setFlag(s:GameState,k:String)=s.copy(flags=s.flags.filterNot{it.key==k}+WorldFlag(k,"1"))
  private fun log(s:GameState,title:String,text:String)=s.copy(journal=(s.journal+JournalEntry("event_"+(s.turn+1),title,text,System.currentTimeMillis())).takeLast(300),turn=s.turn+1)
  private fun move(s:GameState,id:String):ActionResult {
+  if(s.enemy!=null) return ActionResult(s,"Сначала нужно разобраться с противником или отступить.",false)
   val here=s.locations.firstOrNull{it.id==s.player.locationId} ?: return ActionResult(s,"Текущее место не найдено.",false)
   if(id !in here.exits) return ActionResult(s,"Отсюда нет такого пути.",false)
   val to=s.locations.first{it.id==id}
@@ -77,6 +78,8 @@ object GameEngine {
  }
  private fun complete(s:GameState,id:String):ActionResult {
   val q=s.quests.firstOrNull{it.id==id&&it.status=="active"} ?: return ActionResult(s,"Активное задание не найдено.",false)
+  val giver=s.npcs.firstOrNull{it.id==q.giverId}
+  if(giver?.locationId!=s.player.locationId) return ActionResult(s,"Вернись к заказчику, чтобы сдать задание.",false)
   val ready=when(q.objective){"cart"->flag(s,"cart_clue")&&flag(s,"beast_defeated");"beast"->flag(s,"beast_defeated");"herbs"->(s.inventory.firstOrNull{it.id=="moon_mint"}?.quantity?:0)>=3;else->false}
   if(!ready)return ActionResult(s,"Условия задания ещё не выполнены.",false)
   var n=s.copy(quests=s.quests.map{if(it.id==id)it.copy(status="completed")else it},player=s.player.copy(gold=s.player.gold+q.rewardGold,experience=s.player.experience+q.rewardExp))
