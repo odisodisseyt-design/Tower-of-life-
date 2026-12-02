@@ -235,8 +235,9 @@ fun GameShell(storage:GameStorage,initial:GameState,export:(String)->Unit,openUr
   // Explicit combat intents use deterministic engine rules; other free-form actions remain open-ended.
   if(state.enemy!=null) {
    val parsed=GameCommandParser.parse(raw,state)
-   if(parsed.action is GameAction.Attack || parsed.action==GameAction.Flee) {
-    act(parsed.action,raw)
+   val combatAction=parsed.action
+   if(combatAction is GameAction.Attack || combatAction==GameAction.Flee) {
+    act(combatAction,raw)
     return
    }
   }
