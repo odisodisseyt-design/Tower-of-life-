@@ -30,13 +30,16 @@ class AiProvider(context:Context) {
  }
  fun hasApiKey()=!prefs.getString("encrypted_key",null).isNullOrBlank()
  fun clearApiKey(){prefs.edit().remove("encrypted_key").commit()}
- private fun readKey():String?=try {
-  val payload=Base64.decode(prefs.getString("encrypted_key",null)?:return null,Base64.NO_WRAP)
-  require(payload.size>12)
-  val cipher=Cipher.getInstance("AES/GCM/NoPadding")
-  cipher.init(Cipher.DECRYPT_MODE,key(),GCMParameterSpec(128,payload.copyOfRange(0,12)))
-  String(cipher.doFinal(payload.copyOfRange(12,payload.size)),StandardCharsets.UTF_8)
- } catch(_:Exception){null}
+ private fun readKey():String? {
+  val encoded=prefs.getString("encrypted_key",null) ?: return null
+  return try {
+   val payload=Base64.decode(encoded,Base64.NO_WRAP)
+   require(payload.size>12)
+   val cipher=Cipher.getInstance("AES/GCM/NoPadding")
+   cipher.init(Cipher.DECRYPT_MODE,key(),GCMParameterSpec(128,payload.copyOfRange(0,12)))
+   String(cipher.doFinal(payload.copyOfRange(12,payload.size)),StandardCharsets.UTF_8)
+  } catch(_:Exception){null}
+ }
  private fun key():SecretKey {
   val store=KeyStore.getInstance("AndroidKeyStore").apply{load(null)}
   (store.getKey(alias,null) as? SecretKey)?.let{return it}
