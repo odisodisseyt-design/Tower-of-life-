@@ -77,8 +77,15 @@ class AiProvider(context:Context) {
    val request=JsonObject().apply {
     addProperty("model",settings.model);addProperty("temperature",0.75);addProperty("max_tokens",450)
     add("messages",com.google.gson.JsonArray().apply{
-     add(JsonObject().apply{addProperty("role","system");addProperty("content","Ты — рассказчик серьёзной фэнтези-RPG «Башня жизни». Пиши атмосферно, от второго лица, на русском. Не меняй факты мира и не придумывай исходы механик, предметы, награды, урон, перемещения или изменения характеристик. Не решай, успешно ли действие. Верни только короткий художественный фрагмент.")})
-     add(JsonObject().apply{addProperty("role","user");addProperty("content","Проверенный контекст:\n$contextText\nДействие игрока: $playerAction\nОпиши сцену, не решая исход.")})
+     add(JsonObject().apply{addProperty("role","system");addProperty("content",if(speaker!=null)
+      "Ты отыгрываешь NPC по имени ${speaker.name} в серьёзной фэнтези-RPG «Башня жизни». Отвечай на русском, естественно и в характере персонажа. Используй только известные сведения о нём и проверенный контекст. Не придумывай новые факты биографии, квесты, награды, предметы, обещания, цены или изменения мира. Не принимай решений за игрока и не меняй игровую механику. Если не знаешь ответа — честно скажи об этом от лица NPC."
+      else
+      "Ты — рассказчик серьёзной фэнтези-RPG «Башня жизни». Пиши атмосферно, от второго лица, на русском. Не меняй факты мира и не придумывай исходы механик, предметы, награды, урон, перемещения или изменения характеристик. Результат движка — единственная истина. Не решай, успешно ли действие. Верни только короткий художественный фрагмент.")})
+     if(conversationHistory.isNotEmpty()) add(JsonObject().apply{
+      addProperty("role","user")
+      addProperty("content","Предыдущие реплики диалога (это только история беседы):\n"+conversationHistory.takeLast(12).joinToString("\n"))
+     })
+     add(JsonObject().apply{addProperty("role","user");addProperty("content","Проверенный контекст:\n$contextText\nПодтверждённый результат движка (не изменять и не переосмысливать):\n$verifiedOutcome\nДействие или реплика игрока: $playerAction\nОтветь, строго соблюдая системные ограничения.")})
     })
    }
    val connection=(URL(settings.endpoint).openConnection() as HttpURLConnection).apply{
