@@ -39,7 +39,7 @@ fun GameShell(storage:GameStorage,initial:GameState,export:(String)->Unit,openUr
    val json=runCatching { context.contentResolver.openInputStream(selected)?.bufferedReader()?.use { it.readText() } }.getOrNull()
    val importedId="imported_"+UUID.randomUUID().toString()
    if(json!=null && storage.importJson(importedId,json)) {
-    storage.load(importedId)?.let { loaded -> state=loaded;saveId=loaded.saveId;tab=if(loaded.flags.any{it.key=="character_created"})"home" else "create";notice="Резервная копия успешно импортирована." }
+    storage.load(importedId)?.let { loaded -> state=loaded;saveId=loaded.saveId;rememberActiveSave(saveId);tab=if(loaded.flags.any{it.key=="character_created"})"home" else "create";notice="Резервная копия успешно импортирована." }
    } else notice="Не удалось импортировать файл: формат или данные сохранения повреждены."
   }
  }
@@ -75,10 +75,11 @@ fun GameShell(storage:GameStorage,initial:GameState,export:(String)->Unit,openUr
    checking=false
   }
  }
+ fun rememberActiveSave(id:String) { context.getSharedPreferences("tower_save",0).edit().putString("last_slot",id).apply() }
  fun act(action:GameAction) {
   val result=GameEngine.perform(state,action)
   notice=result.message
-  if(result.success) { state=result.state;storage.save(state) }
+  if(result.success) { state=result.state;storage.save(state,state.player.name);rememberActiveSave(state.saveId) }
  }
  Column(Modifier.fillMaxSize().background(Color(0xFF0B1018))) {
   if(tab!="create") {
@@ -106,7 +107,7 @@ fun GameShell(storage:GameStorage,initial:GameState,export:(String)->Unit,openUr
       Spacer(Modifier.height(12.dp))
       GameButton("ПЕРЕСТУПИТЬ ПОРОГ",enabled=name.isNotBlank()&&(age.toIntOrNull()?:0) in 16..90) {
        state=GameState(saveId=saveId,player=Player(name=name.trim(),gender=gender,age=age.toIntOrNull()?:25,appearance=appearance,biography=bio,profession=profession,className=clazz),inventory=WorldSeed.starterItems,flags=listOf(WorldFlag("character_created","1")),journal=listOf(JournalEntry("start","Система активирована","Ты переступаешь порог Башни и оказываешься на первом этаже — в мире Эйдар. Впереди видны стены Равенхольма. Слева темнеет лес. На дороге — следы свежей повозки.",System.currentTimeMillis())))
-       storage.save(state,state.player.name);notice="Система активирована.";tab="home"
+       storage.save(state,state.player.name);rememberActiveSave(state.saveId);notice="Система активирована.";tab="home"
       }
      }
      Text("Никакого предварительного испытания. Старт сразу на Эйдаре.",color=Color(0xFF9EADBE),fontSize=12.sp)
@@ -221,14 +222,14 @@ fun GameShell(storage:GameStorage,initial:GameState,export:(String)->Unit,openUr
      GameButton("СОЗДАТЬ НОВОЕ СОХРАНЕНИЕ") {
       saveId=UUID.randomUUID().toString()
       state=GameState(saveId=saveId,inventory=WorldSeed.starterItems)
-      storage.save(state,"Новое сохранение")
+      storage.save(state,"Новое сохранение");rememberActiveSave(saveId)
       name="";appearance="";bio="";profession="";age="25";clazz="Искатель";gender="Мужской";tab="create"
      }
      storage.slots().forEach { slot ->
       GameCard {
        Text(slot.name,color=Color(0xFFF0E8D8),fontWeight=FontWeight.Bold)
        Text("Обновлено: "+java.text.SimpleDateFormat("dd.MM.yyyy HH:mm",java.util.Locale.getDefault()).format(java.util.Date(slot.updatedAt)),color=Color(0xFF9EADBE),fontSize=10.sp)
-       GameButton("ЗАГРУЗИТЬ") { storage.load(slot.id)?.let { loaded -> state=loaded;saveId=loaded.saveId;tab=if(loaded.flags.any{it.key=="character_created"})"home" else "create";notice="Сохранение загружено." } }
+       GameButton("ЗАГРУЗИТЬ") { storage.load(slot.id)?.let { loaded -> state=loaded;saveId=loaded.saveId;rememberActiveSave(saveId);tab=if(loaded.flags.any{it.key=="character_created"})"home" else "create";notice="Сохранение загружено." } }
        if(slot.id!=state.saveId) TextButton(onClick={storage.delete(slot.id)}) { Text("Удалить слот",color=Color(0xFFE58E79)) }
       }
      }
