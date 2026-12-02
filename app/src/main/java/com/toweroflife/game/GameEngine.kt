@@ -1,0 +1,189 @@
+package com.toweroflife.game
+
+import kotlin.math.max
+import kotlin.math.min
+
+sealed class GameAction {
+ data class Move(val id:String):GameAction()
+ data class Talk(val id:String):GameAction()
+ data class AcceptQuest(val id:String):GameAction()
+ data class CompleteQuest(val id:String):GameAction()
+ data class Pickup(val id:String):GameAction()
+ data class Use(val id:String):GameAction()
+ data class Equip(val id:String):GameAction()
+ data class Buy(val id:String,val amount:Int=1):GameAction()
+ data class Sell(val id:String,val amount:Int=1):GameAction()
+ data class Attack(val style:String="careful"):GameAction()
+ data object Flee:GameAction()
+ data object Rest:GameAction()
+ data class Allocate(val stat:String):GameAction()
+ data object Wait:GameAction()
+}
+data class ActionResult(val state:GameState,val message:String,val success:Boolean=true)
+
+object GameEngine {
+ private const val MAX_WEIGHT=18.0
+ private const val MAX_VOLUME=22.0
+ fun perform(s:GameState,a:GameAction):ActionResult {
+  if(!s.player.alive || s.gameOver) return ActionResult(s,"История завершена: персонаж погиб.",false)
+  return when(a) {
+   is GameAction.Move -> move(s,a.id)
+   is GameAction.Talk -> talk(s,a.id)
+   is GameAction.AcceptQuest -> accept(s,a.id)
+   is GameAction.CompleteQuest -> complete(s,a.id)
+   is GameAction.Pickup -> pickup(s,a.id)
+   is GameAction.Use -> use(s,a.id)
+   is GameAction.Equip -> equip(s,a.id)
+   is GameAction.Buy -> trade(s,a.id,a.amount,true)
+   is GameAction.Sell -> trade(s,a.id,a.amount,false)
+   is GameAction.Attack -> attack(s,a.style)
+   GameAction.Flee -> flee(s)
+   GameAction.Rest -> rest(s)
+   is GameAction.Allocate -> allocate(s,a.stat)
+   GameAction.Wait -> tick(s,30)
+  }
+ }
+ private fun flag(s:GameState,k:String)=s.flags.any{it.key==k}
+ private fun setFlag(s:GameState,k:String)=s.copy(flags=s.flags.filterNot{it.key==k}+WorldFlag(k,"1"))
+ private fun log(s:GameState,title:String,text:String)=s.copy(journal=(s.journal+JournalEntry("event_"+(s.turn+1),title,text,System.currentTimeMillis())).takeLast(300),turn=s.turn+1)
+ private fun move(s:GameState,id:String):ActionResult {
+  val here=s.locations.firstOrNull{it.id==s.player.locationId} ?: return ActionResult(s,"Текущее место не найдено.",false)
+  if(id !in here.exits) return ActionResult(s,"Отсюда нет такого пути.",false)
+  val to=s.locations.first{it.id==id}
+  var n=tick(s.copy(player=s.player.copy(locationId=id),discovered=(s.discovered+id).distinct()),if(to.danger>0)20 else 10).state
+  var msg="Ты прибываешь: "+to.name+". "+to.description
+  if(id=="road_ravenholm"&&!flag(n,"cart_clue")) { msg+="\n\nУ обочины заметны следы колёс и глубокие отпечатки когтей."; n=setFlag(n,"cart_clue") }
+  if(id=="forest_edge"&&!flag(n,"herbs")) msg+="\n\nУ влажных корней растёт серебристая лунная мята. Её можно собрать."
+  if(to.danger>=2 && n.enemy==null && !flag(n,"beast_defeated")) {
+   n=n.copy(enemy=Enemy("stalker","Дорожный падальщик",32,32,8,2,22,6))
+   msg+="\n\nИз зарослей выходит дорожный падальщик. Он перекрывает путь."
+  }
+  return ActionResult(log(n,"Переход: "+to.name,msg),msg)
+ }
+ private fun talk(s:GameState,id:String):ActionResult {
+  val npc=s.npcs.firstOrNull{it.id==id&&it.locationId==s.player.locationId} ?: return ActionResult(s,"Этого персонажа здесь нет.",false)
+  var msg=npc.greeting
+  if(id=="sera") msg+="\n\n«На доске есть дело о пропавшей повозке. Начни со старой дороги»."
+  if(id=="vessa") msg+="\n\n«Мне нужны три пучка лунной мяты. Она растёт у кромки леса»."
+  if(id=="marek") msg+="\n\n«Не ходи в лес неподготовленным. Там видели падальщиков»."
+  val n=log(s.copy(npcs=s.npcs.map{if(it.id==id)it.copy(relation=it.relation+1)else it}),"Разговор: "+npc.name,msg)
+  return ActionResult(n,msg)
+ }
+ private fun accept(s:GameState,id:String):ActionResult {
+  val q=s.quests.firstOrNull{it.id==id&&it.status=="available"} ?: return ActionResult(s,"Задание недоступно.",false)
+  if(s.npcs.firstOrNull{it.id==q.giverId}?.locationId!=s.player.locationId) return ActionResult(s,"Нужно лично поговорить с заказчиком.",false)
+  val n=s.copy(quests=s.quests.map{if(it.id==id)it.copy(status="active")else it})
+  return ActionResult(log(n,"Принято задание: "+q.title,q.description),"Задание принято: "+q.title)
+ }
+ private fun complete(s:GameState,id:String):ActionResult {
+  val q=s.quests.firstOrNull{it.id==id&&it.status=="active"} ?: return ActionResult(s,"Активное задание не найдено.",false)
+  val ready=when(q.objective){"cart"->flag(s,"cart_clue")&&flag(s,"beast_defeated");"beast"->flag(s,"beast_defeated");"herbs"->(s.inventory.firstOrNull{it.id=="moon_mint"}?.quantity?:0)>=3;else->false}
+  if(!ready)return ActionResult(s,"Условия задания ещё не выполнены.",false)
+  var n=s.copy(quests=s.quests.map{if(it.id==id)it.copy(status="completed")else it},player=s.player.copy(gold=s.player.gold+q.rewardGold,experience=s.player.experience+q.rewardExp))
+  n=levelUp(n)
+  return ActionResult(log(n,"Задание завершено: "+q.title,"Награда: "+q.rewardGold+" монет и "+q.rewardExp+" опыта."),"Задание завершено. Получено "+q.rewardGold+" монет и "+q.rewardExp+" опыта.")
+ }
+ private fun pickup(s:GameState,id:String):ActionResult {
+  val item=when(id) {
+   "moon_mint"->if(s.player.locationId=="forest_edge"&&!flag(s,"herbs"))Item("moon_mint","Лунная мята","Серебристая лекарственная трава.","material",weight=.05,volume=.04,quantity=3,value=3)else null
+   "claw_fragment"->if(flag(s,"beast_defeated")&&!flag(s,"claw"))Item("claw_fragment","Осколок когтя","Тёмный фрагмент когтя падальщика.","material",rarity="Необычный",weight=.1,volume=.05,value=8)else null
+   else->null
+  } ?: return ActionResult(s,"Такого предмета здесь нет.",false)
+  val w=s.inventory.sumOf{it.weight*it.quantity}+item.weight*item.quantity
+  val v=s.inventory.sumOf{it.volume*it.quantity}+item.volume*item.quantity
+  if(s.inventory.size>=20||w>MAX_WEIGHT||v>MAX_VOLUME)return ActionResult(s,"Не хватает места: учитываются вес, объём и слоты.",false)
+  var n=s.copy(inventory=s.inventory+item)
+  n=setFlag(n,if(id=="moon_mint")"herbs" else "claw")
+  return ActionResult(log(n,"Получен предмет: "+item.name,item.description),"Получено: "+item.name+" ×"+item.quantity)
+ }
+ private fun use(s:GameState,id:String):ActionResult {
+  val i=s.inventory.firstOrNull{it.id==id}?:return ActionResult(s,"Предмет не найден.",false)
+  if(!i.edible)return ActionResult(s,"Этот предмет нельзя использовать.",false)
+  val p=if(i.category=="food")s.player.copy(hunger=max(0,s.player.hunger-35))else s.player.copy(thirst=max(0,s.player.thirst-50))
+  val inv=if(i.quantity<=1)s.inventory-i else s.inventory.map{if(it.id==id)it.copy(quantity=it.quantity-1)else it}
+  return ActionResult(log(s.copy(player=p,inventory=inv),"Использован предмет: "+i.name,"Потребности изменились."),"Использовано: "+i.name)
+ }
+ private fun equip(s:GameState,id:String):ActionResult {
+  val i=s.inventory.firstOrNull{it.id==id}?:return ActionResult(s,"Предмет не найден.",false)
+  if(i.category!="weapon"&&i.category!="armor")return ActionResult(s,"Этот предмет нельзя экипировать.",false)
+  val inv=s.inventory.map{if(it.category==i.category)it.copy(equipped=it.id==id)else it}
+  return ActionResult(log(s.copy(inventory=inv),"Экипировка", "Экипировано: "+i.name),"Экипировано: "+i.name)
+ }
+ private fun trade(s:GameState,id:String,amount:Int,buy:Boolean):ActionResult {
+  if(s.player.locationId!="market_square")return ActionResult(s,"Торговать можно только на рынке.",false)
+  if(amount !in 1..10)return ActionResult(s,"Количество должно быть от 1 до 10.",false)
+  val item=WorldSeed.starterItems.firstOrNull{it.id==id}?:return ActionResult(s,"Товар не найден.",false)
+  val cost=item.value*amount
+  if(buy) {
+   if(s.player.gold<cost)return ActionResult(s,"Недостаточно монет.",false)
+   val old=s.inventory.firstOrNull{it.id==id}
+   val inv=if(old==null)s.inventory+item.copy(quantity=amount)else s.inventory.map{if(it.id==id)it.copy(quantity=it.quantity+amount)else it}
+   if(inv.sumOf{it.weight*it.quantity}>MAX_WEIGHT||inv.sumOf{it.volume*it.quantity}>MAX_VOLUME)return ActionResult(s,"Покупка не помещается в инвентарь.",false)
+   return ActionResult(log(s.copy(player=s.player.copy(gold=s.player.gold-cost),inventory=inv),"Покупка",item.name+" ×"+amount),"Куплено: "+item.name+" ×"+amount)
+  }
+  val old=s.inventory.firstOrNull{it.id==id}?:return ActionResult(s,"У тебя нет такого предмета.",false)
+  if(old.quantity<amount)return ActionResult(s,"Недостаточное количество.",false)
+  val inv=if(old.quantity==amount)s.inventory-old else s.inventory.map{if(it.id==id)it.copy(quantity=it.quantity-amount)else it}
+  return ActionResult(log(s.copy(player=s.player.copy(gold=s.player.gold+cost/2),inventory=inv),"Продажа",item.name+" ×"+amount),"Продано: "+item.name)
+ }
+ private fun attack(s:GameState,style:String):ActionResult {
+  val e=s.enemy?:return ActionResult(s,"Противника рядом нет.",false)
+  val p=s.player
+  val weapon=s.inventory.firstOrNull{it.equipped&&it.category=="weapon"}
+  val armor=s.inventory.firstOrNull{it.equipped&&it.category=="armor"}
+  val bonus=when(style){"heavy"->4;"quick"->-1;else->1}
+  val dealt=max(1,p.stats.strength+(weapon?.attack?:0)+bonus-e.defense)
+  val remaining=e.health-dealt
+  if(remaining<=0) {
+   var n=s.copy(enemy=null,player=p.copy(experience=p.experience+e.exp,gold=p.gold+e.gold))
+   n=setFlag(n,"beast_defeated");n=levelUp(n)
+   return ActionResult(log(n,"Победа","Противник повержен. Получено "+e.exp+" опыта и "+e.gold+" монет."),"Ты наносишь "+dealt+" урона и побеждаешь. +"+e.exp+" опыта, +"+e.gold+" монет.")
+  }
+  val taken=max(1,e.attack-p.stats.vitality/3-(armor?.defense?:0))
+  val hp=max(0,p.health-taken)
+  var n=s.copy(enemy=e.copy(health=remaining),player=p.copy(health=hp))
+  if(hp==0)n=n.copy(player=n.player.copy(alive=false),gameOver=true)
+  n=log(n,if(hp==0)"Смерть" else "Бой", "Ты наносишь "+dealt+" урона. Противник отвечает: "+taken+".")
+  return ActionResult(n,if(hp==0)"Ты погиб. Смерть в Башне окончательна." else "Урон противнику: "+dealt+". Получено урона: "+taken+". Здоровье: "+hp)
+ }
+ private fun flee(s:GameState):ActionResult {
+  val e=s.enemy?:return ActionResult(s,"Бежать не от кого.",false)
+  val chance=(s.player.stats.agility*5+s.player.stats.perception*2).coerceIn(5,85)
+  val roll=((s.turn*37+s.player.stats.agility*11)%100).toInt()
+  if(roll<chance) {
+   val exit=s.locations.firstOrNull{it.id==s.player.locationId}?.exits?.firstOrNull{(s.locations.firstOrNull{x->x.id==it}?.danger?:0)<(s.locations.firstOrNull{x->x.id==s.player.locationId}?.danger?:0)}
+   val n=s.copy(enemy=null,player=s.player.copy(locationId=exit?: "road_ravenholm"))
+   return ActionResult(log(n,"Отступление","Ты сумел оторваться от противника."),"Тебе удалось отступить.")
+  }
+  val damage=max(1,e.attack-s.player.stats.vitality/3)
+  val hp=max(0,s.player.health-damage)
+  var n=s.copy(player=s.player.copy(health=hp),enemy=e)
+  if(hp==0)n=n.copy(player=n.player.copy(alive=false),gameOver=true)
+  return ActionResult(log(n,"Неудачное отступление","Получено "+damage+" урона."),"Отступление не удалось. Получено "+damage+" урона.")
+ }
+ private fun rest(s:GameState):ActionResult {
+  val loc=s.locations.firstOrNull{it.id==s.player.locationId}
+  if(loc?.safe!=true)return ActionResult(s,"Здесь слишком опасно для отдыха.",false)
+  val hp=min(s.player.maxHealth,s.player.health+20)
+  val n=tick(s.copy(player=s.player.copy(health=hp,fatigue=max(0,s.player.fatigue-50))),480).state
+  return ActionResult(log(n,"Отдых","Ты провёл несколько часов в безопасном месте."),"Ты отдохнул. Здоровье: "+hp+"/"+s.player.maxHealth)
+ }
+ private fun allocate(s:GameState,key:String):ActionResult {
+  if(s.player.unspentPoints<=0)return ActionResult(s,"Нет свободных очков.",false)
+  val st=s.player.stats
+  val ns=when(key){"strength"->st.copy(strength=st.strength+1);"agility"->st.copy(agility=st.agility+1);"vitality"->st.copy(vitality=st.vitality+1);"intelligence"->st.copy(intelligence=st.intelligence+1);"perception"->st.copy(perception=st.perception+1);"willpower"->st.copy(willpower=st.willpower+1);else->return ActionResult(s,"Неизвестная характеристика.",false)}
+  return ActionResult(s.copy(player=s.player.copy(stats=ns,unspentPoints=s.player.unspentPoints-1)),"Характеристика увеличена.")
+ }
+ private fun tick(s:GameState,minutes:Int):ActionResult {
+  val hours=max(1,minutes/60)
+  val p=s.player
+  val h=(p.hunger+hours*2).coerceAtMost(100);val t=(p.thirst+hours*3).coerceAtMost(100);val f=(p.fatigue+max(1,minutes/30)).coerceAtMost(100)
+  val hp=if(h>=90||t>=90||f>=95)max(1,p.health-1)else p.health
+  return ActionResult(s.copy(player=p.copy(hunger=h,thirst=t,fatigue=f,health=hp),worldMinutes=s.worldMinutes+minutes),"Время прошло.")
+ }
+ private fun levelUp(s:GameState):GameState {
+  var exp=s.player.experience;var level=s.player.level;var points=s.player.unspentPoints
+  while(exp>=level*100){exp-=level*100;level++;points+=2}
+  return s.copy(player=s.player.copy(level=level,experience=exp,unspentPoints=points,maxHealth=100+(level-1)*5,health=min(s.player.maxHealth+5,s.player.health+5)))
+ }
+}
