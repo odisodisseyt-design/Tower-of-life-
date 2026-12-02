@@ -77,7 +77,7 @@ class AiProvider(context:Context) {
    append("\nЗолото: ").append(state.player.gold).append(".\nИнвентарь: ").append(state.inventory.joinToString { it.name + " x" + it.quantity })
    append("\nФлаги состояния: ").append(state.flags.joinToString { it.key + "=" + it.value })
    append("\nЗадания: ").append(state.quests.joinToString { it.title + " [" + it.status + "]" })
-   append("\nNPC рядом: ").append(state.npcs.filter { it.locationId == state.player.locationId }.joinToString { it.name + " — " + it.role + "; состояние: " + (it.status ?: "здоров"); отношение: " + it.relation + "; " + it.description })
+   append("\nNPC рядом: ").append(state.npcs.filter { it.locationId == state.player.locationId }.joinToString { it.name + " — " + it.role + "; состояние: " + (it.status ?: "здоров") + "; отношение: " + it.relation + "; " + it.description })
    append("\nДоступные выходы: ").append(place?.exits.orEmpty().mapNotNull { id -> state.locations.firstOrNull { it.id == id }?.name }.joinToString())
    append("\nПоследняя хроника мира:\\n")
    append(state.journal.takeLast(35).joinToString("\\n") { "[" + it.title + "] " + it.text }.take(12000))
