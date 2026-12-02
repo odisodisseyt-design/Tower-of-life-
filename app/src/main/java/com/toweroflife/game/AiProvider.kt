@@ -1,0 +1,82 @@
+package com.toweroflife.game
+
+import android.content.Context
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import android.util.Base64
+import com.google.gson.JsonObject
+import com.google.gson.JsonParser
+import java.net.HttpURLConnection
+import java.net.URL
+import java.nio.charset.StandardCharsets
+import java.security.KeyStore
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
+
+/** Optional narration-only provider. It cannot issue actions or mutate GameState. */
+data class AiProviderSettings(val endpoint:String="https://api.openai.com/v1/chat/completions",val model:String="",val timeoutMillis:Int=20_000)
+sealed class AiNarrationResult { data class Success(val text:String):AiNarrationResult(); data class Failure(val reason:String):AiNarrationResult() }
+
+class AiProvider(context:Context) {
+ private val prefs=context.applicationContext.getSharedPreferences("ai_provider_secure",Context.MODE_PRIVATE)
+ private val alias="tower_ai_api_key_v1"
+ fun saveApiKey(value:String) {
+  require(value.isNotBlank())
+  val cipher=Cipher.getInstance("AES/GCM/NoPadding");cipher.init(Cipher.ENCRYPT_MODE,key())
+  val encrypted=cipher.doFinal(value.toByteArray(StandardCharsets.UTF_8))
+  check(prefs.edit().putString("encrypted_key",Base64.encodeToString(cipher.iv+encrypted,Base64.NO_WRAP)).commit())
+ }
+ fun hasApiKey()=!prefs.getString("encrypted_key",null).isNullOrBlank()
+ fun clearApiKey(){prefs.edit().remove("encrypted_key").commit()}
+ private fun readKey():String?=try {
+  val payload=Base64.decode(prefs.getString("encrypted_key",null)?:return null,Base64.NO_WRAP)
+  require(payload.size>12)
+  val cipher=Cipher.getInstance("AES/GCM/NoPadding")
+  cipher.init(Cipher.DECRYPT_MODE,key(),GCMParameterSpec(128,payload.copyOfRange(0,12)))
+  String(cipher.doFinal(payload.copyOfRange(12,payload.size)),StandardCharsets.UTF_8)
+ } catch(_:Exception){null}
+ private fun key():SecretKey {
+  val store=KeyStore.getInstance("AndroidKeyStore").apply{load(null)}
+  (store.getKey(alias,null) as? SecretKey)?.let{return it}
+  val generator=KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES,"AndroidKeyStore")
+  generator.init(KeyGenParameterSpec.Builder(alias,KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
+   .setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+   .setRandomizedEncryptionRequired(true).build())
+  return generator.generateKey()
+ }
+ fun narrate(settings:AiProviderSettings,state:GameState,playerAction:String):AiNarrationResult {
+  val apiKey=readKey()?:return AiNarrationResult.Failure("API-ключ не настроен или недоступен.")
+  if(settings.model.isBlank()||playerAction.isBlank())return AiNarrationResult.Failure("Не указана модель или действие.")
+  val place=state.locations.firstOrNull{it.id==state.player.locationId}
+  val contextText=buildString {
+   append("Место: ").append(place?.name?:"неизвестно").append(". ").append(place?.description?:"")
+   append("\nПерсонаж: ").append(state.player.name).append(", класс: ").append(state.player.className).append(", уровень: ").append(state.player.level).append(".")
+   state.enemy?.let{append("\nПротивник: ").append(it.name).append(", здоровье ").append(it.health).append("/").append(it.maxHealth).append(".")}
+   append("\nИгровое время: ").append(state.worldMinutes).append(" минут.")
+  }
+  return try {
+   val request=JsonObject().apply {
+    addProperty("model",settings.model);addProperty("temperature",0.75);addProperty("max_tokens",450)
+    add("messages",com.google.gson.JsonArray().apply{
+     add(JsonObject().apply{addProperty("role","system");addProperty("content","Ты — рассказчик серьёзной фэнтези-RPG «Башня жизни». Пиши атмосферно, от второго лица, на русском. Не меняй факты мира и не придумывай исходы механик, предметы, награды, урон, перемещения или изменения характеристик. Не решай, успешно ли действие. Верни только короткий художественный фрагмент.")})
+     add(JsonObject().apply{addProperty("role","user");addProperty("content","Проверенный контекст:\n$contextText\nДействие игрока: $playerAction\nОпиши сцену, не решая исход.")})
+    })
+   }
+   val connection=(URL(settings.endpoint).openConnection() as HttpURLConnection).apply{
+    requestMethod="POST";connectTimeout=settings.timeoutMillis.coerceIn(3000,60000);readTimeout=settings.timeoutMillis.coerceIn(3000,60000)
+    doOutput=true;setRequestProperty("Authorization","Bearer $apiKey");setRequestProperty("Content-Type","application/json; charset=utf-8")
+   }
+   try{
+    connection.outputStream.use{it.write(request.toString().toByteArray(StandardCharsets.UTF_8))}
+    val status=connection.responseCode
+    val body=(if(status in 200..299)connection.inputStream else connection.errorStream)?.bufferedReader()?.use{it.readText()}.orEmpty().take(100000)
+    if(status !in 200..299)return AiNarrationResult.Failure("Провайдер вернул HTTP $status.")
+    val text=JsonParser.parseString(body).asJsonObject.getAsJsonArray("choices")?.firstOrNull()?.asJsonObject
+     ?.getAsJsonObject("message")?.get("content")?.asString?.trim()?.take(2500)
+    if(text.isNullOrBlank())AiNarrationResult.Failure("Провайдер вернул пустой текст.") else AiNarrationResult.Success(text)
+   }finally{connection.disconnect()}
+  }catch(_:Exception){AiNarrationResult.Failure("Не удалось получить повествование. Проверь подключение и настройки провайдера.")}
+ }
+}
