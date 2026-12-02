@@ -114,4 +114,27 @@ class AiTurnValidatorTest {
         assertEquals("completed", updated.quests.first { it.id == "threat" }.status)
     }
 
+    @Test fun cannotHealWithoutConsumingMedicalItem() {
+        val result = AiTurnValidator.apply(
+            GameState(player = Player(health = 40)),
+            AiTurnProposal(playerHealthDelta = 60)
+        )
+        assertTrue(result is AiProposalResult.Rejected)
+    }
+
+    @Test fun healingRequiresAndConsumesMedicalItem() {
+        val bandage = WorldSeed.marketItems.first { it.id == "bandage" }
+        val result = AiTurnValidator.apply(
+            GameState(player = Player(health = 40), inventory = listOf(bandage)),
+            AiTurnProposal(
+                playerHealthDelta = 15,
+                inventory = listOf(AiInventoryDelta("bandage", -1))
+            )
+        )
+        assertTrue(result is AiProposalResult.Accepted)
+        val updated = (result as AiProposalResult.Accepted).state
+        assertEquals(55, updated.player.health)
+        assertTrue(updated.inventory.isEmpty())
+    }
+
 }
