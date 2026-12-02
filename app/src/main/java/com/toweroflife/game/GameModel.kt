@@ -17,7 +17,8 @@ data class Item(
     val attack:Int=0, val defense:Int=0, val equipped:Boolean=false, val edible:Boolean=false, val healing:Int=0
 )
 data class Location(val id:String,val name:String,val region:String,val description:String,val exits:List<String>,val danger:Int=0,val safe:Boolean=false)
-data class Npc(val id:String,val name:String,val role:String,val locationId:String,val description:String,val greeting:String,val relation:Int=0)
+data class Npc(val id:String,val name:String,val role:String,val locationId:String,val description:String,val greeting:String,val relation:Int=0,val schedule:Map<String,String> = emptyMap(),val factionId:String="independent")
+data class Faction(val id:String,val name:String,val description:String,val playerReputation:Int=0)
 data class Quest(val id:String,val title:String,val description:String,val giverId:String,val status:String="available",val objective:String,val rewardGold:Int,val rewardExp:Int)
 data class Enemy(val id:String,val name:String,val health:Int,val maxHealth:Int,val attack:Int,val defense:Int,val exp:Int,val gold:Int)
 data class JournalEntry(val id:String,val title:String,val text:String,val timestamp:Long)
@@ -25,7 +26,7 @@ data class WorldFlag(val key:String,val value:String)
 data class GameState(
     val saveId:String="main", val player:Player=Player(), val inventory:List<Item> = emptyList(),
     val locations:List<Location> = WorldSeed.locations, val npcs:List<Npc> = WorldSeed.npcs,
-    val quests:List<Quest> = WorldSeed.quests, val journal:List<JournalEntry> = emptyList(),
+    val quests:List<Quest> = WorldSeed.quests, val factions:List<Faction> = WorldSeed.factions, val journal:List<JournalEntry> = emptyList(),
     val flags:List<WorldFlag> = emptyList(), val discovered:List<String> = listOf("road_ravenholm"),
     val enemy:Enemy?=null, val turn:Long=0, val worldMinutes:Long=480, val gameOver:Boolean=false
 )
@@ -44,16 +45,16 @@ object WorldSeed {
         Location("old_ruins","Старые руины","Окрестности","Обломки древних стен покрыты знаками, которых нет на современных картах.",listOf("deep_forest","old_quarry"),4)
     )
     val npcs=listOf(
-        Npc("marek","Марек","Старший стражник","ravenholm_gate","Седой ветеран с выцветшим плащом.","«Стой. Не припоминаю тебя. Откуда пришёл?»"),
-        Npc("elin","Элин","Торговка","market_square","Практичная женщина за прилавком.","«Смотри, не трогай то, за что не собираешься платить»."),
-        Npc("bram","Брам","Хозяин таверны","inn","Широкоплечий мужчина с добродушным лицом.","«Сначала еда, потом разговоры»."),
-        Npc("sera","Сера Вальд","Распорядитель гильдии","guild_hall","Собранная женщина со шрамом на подбородке.","«Ищешь работу? Начни с доски объявлений»."),
-        Npc("doran","Доран","Кузнец","forge","Дварф с обожжёнными руками.","«Покажи инструмент. По разговору металл не чинят»."),
-        Npc("vessa","Весса","Алхимик","apothecary","Эльфийка с чернильными пятнами на пальцах.","«Не нюхай открытые склянки»."),
-        Npc("iona","Иона","Лекарь","inn","Спокойная женщина с внимательным взглядом.","«Сядь. Покажи, где болит»."),
-        Npc("ren","Рен","Следопыт","guild_hall","Молчаливый молодой человек с луком.","«На старой дороге сегодня были свежие следы».")
+        Npc("marek","Марек","Старший стражник","ravenholm_gate","Седой ветеран с выцветшим плащом.","«Стой. Не припоминаю тебя. Откуда пришёл?», schedule=mapOf("morning" to "ravenholm_gate","afternoon" to "ravenholm_gate","evening" to "ravenholm_gate"),factionId="arden_guard"),
+        Npc("elin","Элин","Торговка","market_square","Практичная женщина за прилавком.","«Смотри, не трогай то, за что не собираешься платить». ",schedule=mapOf("morning" to "market_square","afternoon" to "market_square","evening" to "inn"),factionId="merchants"),
+        Npc("bram","Брам","Хозяин таверны","inn","Широкоплечий мужчина с добродушным лицом.","«Сначала еда, потом разговоры». ",schedule=mapOf("morning" to "inn","afternoon" to "inn","evening" to "inn"),factionId="merchants"),
+        Npc("sera","Сера Вальд","Распорядитель гильдии","guild_hall","Собранная женщина со шрамом на подбородке.","«Ищешь работу? Начни с доски объявлений». ",schedule=mapOf("morning" to "guild_hall","afternoon" to "guild_hall","evening" to "inn"),factionId="seekers_guild"),
+        Npc("doran","Доран","Кузнец","forge","Дварф с обожжёнными руками.","«Покажи инструмент. По разговору металл не чинят». ",schedule=mapOf("morning" to "forge","afternoon" to "forge","evening" to "inn"),factionId="craftsmen"),
+        Npc("vessa","Весса","Алхимик","apothecary","Эльфийка с чернильными пятнами на пальцах.","«Не нюхай открытые склянки». ",schedule=mapOf("morning" to "apothecary","afternoon" to "apothecary","evening" to "inn"),factionId="craftsmen"),
+        Npc("iona","Иона","Лекарь","inn","Спокойная женщина с внимательным взглядом.","«Сядь. Покажи, где болит». ",schedule=mapOf("morning" to "inn","afternoon" to "inn","evening" to "inn"),factionId="independent"),
+        Npc("ren","Рен","Следопыт","guild_hall","Молчаливый молодой человек с луком.","«На старой дороге сегодня были свежие следы». ",schedule=mapOf("morning" to "guild_hall","afternoon" to "forest_edge","evening" to "inn"),factionId="seekers_guild")
     )
-    val quests=listOf(
+    val factions=listOf(\n        Faction("arden_guard","Гарнизон Ардена","Стража Равенхольма поддерживает порядок и защищает дорогу."),\n        Faction("seekers_guild","Гильдия искателей","Организация исследователей, охотников и наёмных проводников."),\n        Faction("merchants","Торговый круг","Купцы и владельцы лавок, заинтересованные в безопасности маршрутов."),\n        Faction("craftsmen","Ремесленная артель","Кузнецы, алхимики и мастера города.")\n    )\n    val quests=listOf(
         Quest("cart","Пропавшая повозка","Выясни, что случилось с торговой повозкой на старой дороге.","sera",objective="cart",rewardGold=18,rewardExp=35),
         Quest("herbs","Травы для Вессы","Принеси три пучка лунной мяты из леса.","vessa",objective="herbs",rewardGold=10,rewardExp=20),
         Quest("threat","Неспокойная дорога","Помоги разобраться с угрозой на старой дороге.","marek",objective="beast",rewardGold=15,rewardExp=30)
