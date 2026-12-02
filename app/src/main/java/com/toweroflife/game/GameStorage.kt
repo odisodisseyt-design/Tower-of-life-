@@ -30,7 +30,8 @@ class GameStorage(context:Context):SQLiteOpenHelper(context,"tower_of_life.db",n
  fun exportJson(id:String):String?=readableDatabase.rawQuery("SELECT payload FROM saves WHERE slot_id=?",arrayOf(id)).use { if(it.moveToFirst())it.getString(0) else null }
  fun importJson(id:String,json:String):Boolean=runCatching {
   require(json.length<=5_000_000)
-  val parsed=gson.fromJson(json,GameState::class.java) ?: return false
+  val parsed=gson.fromJson(json,GameState::class.java)
+  require(parsed!=null)
   require(parsed.player.name.isNotBlank())
   require(parsed.locations.isNotEmpty())
   require(parsed.inventory.size<=500)
