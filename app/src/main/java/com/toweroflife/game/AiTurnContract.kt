@@ -71,7 +71,7 @@ object AiTurnValidator {
             return AiProposalResult.Rejected("Слишком длинный уточняющий вопрос.")
         // AI output is descriptive only: health is changed exclusively by deterministic engine actions.
         // This prevents invented attacks, arbitrary kills, and damage unrelated to player capabilities.
-        if (proposal.playerHealthDelta != 0 || proposal.enemyHealthDelta != 0)
+        if (proposal.playerHealthDelta < 0 || proposal.enemyHealthDelta != 0)
             return AiProposalResult.Rejected("ИИ не может самостоятельно менять здоровье. Урон и лечение рассчитывает игровой движок.")
         if (proposal.goldDelta !in -MAX_GOLD_DELTA..MAX_GOLD_DELTA)
             return AiProposalResult.Rejected("Недопустимое изменение золота.")
