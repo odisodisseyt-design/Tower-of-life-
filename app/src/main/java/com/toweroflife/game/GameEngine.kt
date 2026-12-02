@@ -13,6 +13,7 @@ sealed class GameAction {
  data class Equip(val id:String):GameAction()
  data class Buy(val id:String,val amount:Int=1):GameAction()
  data class Sell(val id:String,val amount:Int=1):GameAction()
+ data class Craft(val recipe:String):GameAction()
  data class Attack(val style:String="careful"):GameAction()
  data object Flee:GameAction()
  data object Rest:GameAction()
@@ -36,6 +37,7 @@ object GameEngine {
    is GameAction.Equip -> equip(s,a.id)
    is GameAction.Buy -> trade(s,a.id,a.amount,true)
    is GameAction.Sell -> trade(s,a.id,a.amount,false)
+   is GameAction.Craft -> craft(s,a.recipe)
    is GameAction.Attack -> attack(s,a.style)
    GameAction.Flee -> flee(s)
    GameAction.Rest -> rest(s)
@@ -101,8 +103,8 @@ object GameEngine {
  }
  private fun use(s:GameState,id:String):ActionResult {
   val i=s.inventory.firstOrNull{it.id==id}?:return ActionResult(s,"Предмет не найден.",false)
-  if(!i.edible)return ActionResult(s,"Этот предмет нельзя использовать.",false)
-  val p=if(i.category=="food")s.player.copy(hunger=max(0,s.player.hunger-35))else s.player.copy(thirst=max(0,s.player.thirst-50))
+  if(!i.edible && i.healing<=0)return ActionResult(s,"Этот предмет нельзя использовать.",false)
+  val p=when { i.healing>0 -> s.player.copy(health=min(s.player.maxHealth,s.player.health+i.healing)); i.category=="food" -> s.player.copy(hunger=max(0,s.player.hunger-35)); else -> s.player.copy(thirst=max(0,s.player.thirst-50)) }
   val inv=if(i.quantity<=1)s.inventory-i else s.inventory.map{if(it.id==id)it.copy(quantity=it.quantity-1)else it}
   return ActionResult(log(s.copy(player=p,inventory=inv),"Использован предмет: "+i.name,"Потребности изменились."),"Использовано: "+i.name)
  }
@@ -115,7 +117,7 @@ object GameEngine {
  private fun trade(s:GameState,id:String,amount:Int,buy:Boolean):ActionResult {
   if(s.player.locationId!="market_square")return ActionResult(s,"Торговать можно только на рынке.",false)
   if(amount !in 1..10)return ActionResult(s,"Количество должно быть от 1 до 10.",false)
-  val item=WorldSeed.starterItems.firstOrNull{it.id==id}?:return ActionResult(s,"Товар не найден.",false)
+  val item=(WorldSeed.starterItems+WorldSeed.marketItems).firstOrNull{it.id==id}?:return ActionResult(s,"Товар не найден.",false)
   val cost=item.value*amount
   if(buy) {
    if(s.player.gold<cost)return ActionResult(s,"Недостаточно монет.",false)
@@ -128,6 +130,18 @@ object GameEngine {
   if(old.quantity<amount)return ActionResult(s,"Недостаточное количество.",false)
   val inv=if(old.quantity==amount)s.inventory-old else s.inventory.map{if(it.id==id)it.copy(quantity=it.quantity-amount)else it}
   return ActionResult(log(s.copy(player=s.player.copy(gold=s.player.gold+cost/2),inventory=inv),"Продажа",item.name+" ×"+amount),"Продано: "+item.name)
+ }
+ private fun craft(s:GameState,recipe:String):ActionResult {
+  if(s.player.locationId!="forge" && s.player.locationId!="inn") return ActionResult(s,"Для ремесла нужна кузница или подходящее рабочее место.",false)
+  if(recipe!="bandage") return ActionResult(s,"Неизвестный рецепт.",false)
+  val cloth=s.inventory.firstOrNull{it.id=="cloth"}
+  val herb=s.inventory.firstOrNull{it.id=="moon_mint"}
+  if((cloth?.quantity?:0)<1 || (herb?.quantity?:0)<1) return ActionResult(s,"Для бинта нужны полотно и лунная мята.",false)
+  fun consume(items:List<Item>,id:String):List<Item> { val item=items.firstOrNull{it.id==id}?:return items;return if(item.quantity<=1)items-item else items.map{if(it.id==id)it.copy(quantity=it.quantity-1)else it} }
+  val remaining=consume(consume(s.inventory,"cloth"),"moon_mint")
+  val old=remaining.firstOrNull{it.id=="bandage"}
+  val inventory=if(old==null)remaining+WorldSeed.marketItems.first{it.id=="bandage"} else remaining.map{if(it.id=="bandage")it.copy(quantity=it.quantity+1)else it}
+  return ActionResult(log(s.copy(inventory=inventory),"Изготовлен бинт","Ты изготовил бинт из полотна и лунной мяты."),"Изготовлен бинт. Его можно использовать для восстановления здоровья.")
  }
  private fun attack(s:GameState,style:String):ActionResult {
   val e=s.enemy?:return ActionResult(s,"Противника рядом нет.",false)
