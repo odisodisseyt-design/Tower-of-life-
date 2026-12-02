@@ -53,6 +53,7 @@ fun GameShell(storage:GameStorage,initial:GameState,export:(String)->Unit,openUr
  var aiKeyInput by remember { mutableStateOf("") }
  var aiBusy by remember { mutableStateOf(false) }
  var aiNarrating by remember { mutableStateOf(false) }
+ var aiNarrationError by remember { mutableStateOf("") }
  var activeConversationNpcId by remember { mutableStateOf<String?>(null) }
  var conversationHistory by remember { mutableStateOf<List<String>>(emptyList()) }
  var aiStatus by remember { mutableStateOf("ИИ не влияет на механику и не обязателен для игры.") }
@@ -139,17 +140,21 @@ fun GameShell(storage:GameStorage,initial:GameState,export:(String)->Unit,openUr
    val result=withContext(Dispatchers.IO) {
     aiProvider.narrate(AiProviderSettings(aiEndpoint.trim(),aiModel.trim()),targetState,playerAction,verifiedOutcome,npcId,history)
    }
-   if(result is AiNarrationResult.Success &&
-    state.saveId==targetState.saveId &&
-    state.turn==targetState.turn &&
-    state.journal.lastOrNull()?.id==targetState.journal.lastOrNull()?.id) {
-    val title=npcId?.let{id->"Разговор: "+(targetState.npcs.firstOrNull{it.id==id}?.name?: "собеседник")} ?: "Повествование"
-    val entry=JournalEntry("ai_"+UUID.randomUUID().toString(),title,result.text,System.currentTimeMillis())
-    val updated=targetState.copy(journal=(targetState.journal+entry).takeLast(300))
-    state=updated
-    storage.save(updated,updated.player.name)
-    rememberActiveSave(updated.saveId)
-    if(npcId!=null) conversationHistory=history+"NPC: "+result.text
+   if(result is AiNarrationResult.Success) {
+    aiNarrationError=""
+    if(state.saveId==targetState.saveId &&
+     state.turn==targetState.turn &&
+     state.journal.lastOrNull()?.id==targetState.journal.lastOrNull()?.id) {
+     val title=npcId?.let{id->"Разговор: "+(targetState.npcs.firstOrNull{it.id==id}?.name?: "собеседник")} ?: "Повествование"
+     val entry=JournalEntry("ai_"+UUID.randomUUID().toString(),title,result.text,System.currentTimeMillis())
+     val updated=targetState.copy(journal=(targetState.journal+entry).takeLast(300))
+     state=updated
+     storage.save(updated,updated.player.name)
+     rememberActiveSave(updated.saveId)
+     if(npcId!=null) conversationHistory=history+"NPC: "+result.text
+    }
+   } else if(result is AiNarrationResult.Failure) {
+    aiNarrationError=result.reason+" Игра продолжает работать без ИИ."
    }
    aiNarrating=false
   }
@@ -285,6 +290,7 @@ fun GameShell(storage:GameStorage,initial:GameState,export:(String)->Unit,openUr
        HorizontalDivider(color=Color(0xFF34413F))
       }
       if(aiNarrating) Text("✧  Повествование продолжается…",color=Color(0xFFD9BD8F),fontSize=11.sp,modifier=Modifier.padding(vertical=8.dp))
+      if(aiNarrationError.isNotBlank()) Text(aiNarrationError,color=Color(0xFFE0A18E),fontSize=10.sp,lineHeight=14.sp,modifier=Modifier.padding(vertical=6.dp))
       if(activeConversationNpcId!=null) {
        Text("СОБЕСЕДНИК: "+(state.npcs.firstOrNull{it.id==activeConversationNpcId}?.name?:"NPC"),color=Color(0xFFD9BD8F),fontSize=10.sp,letterSpacing=1.sp)
        TextButton(onClick={activeConversationNpcId=null;conversationHistory=emptyList();notice="Ты завершаешь разговор."}) { Text("ЗАВЕРШИТЬ РАЗГОВОР",color=Color(0xFFBDA77F),fontSize=10.sp) }
