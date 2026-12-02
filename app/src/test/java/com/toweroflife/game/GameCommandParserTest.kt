@@ -1,0 +1,61 @@
+package com.toweroflife.game
+
+import org.junit.Assert.*
+import org.junit.Test
+
+class GameCommandParserTest {
+    private fun state(location: String = "road_ravenholm") =
+        GameState(player = Player(locationId = location), inventory = WorldSeed.starterItems)
+
+    @Test fun recognizesConnectedDestinationAndDoesNotInventRoutes() {
+        val s = state()
+        assertEquals(GameAction.Move("ravenholm_gate"), GameCommandParser.parse("Пойду к воротам", s).action)
+        val invalid = GameCommandParser.parse("Отправлюсь в столицу", s)
+        assertNull(invalid.action)
+        assertNotNull(invalid.response)
+    }
+
+    @Test fun recognizesNpcByNameAndRoleOnlyWhenPresent() {
+        val s = state("ravenholm_gate")
+        assertEquals(GameAction.Talk("marek"), GameCommandParser.parse("Поговорить со старшим стражником", s).action)
+        val away = GameCommandParser.parse("Поговорить с Мареком", state("inn"))
+        assertNull(away.action)
+        assertTrue(away.response!!.contains("рядом"))
+    }
+
+    @Test fun attackRequiresAnActiveEnemyAndRecognizesStyles() {
+        val s = state().copy(enemy = Enemy("wolf", "Волк", 20, 20, 5, 1, 5, 2))
+        assertEquals(GameAction.Attack("heavy"), GameCommandParser.parse("Сильный удар", s).action)
+        assertEquals(GameAction.Attack("quick"), GameCommandParser.parse("Быстро атаковать", s).action)
+        assertNull(GameCommandParser.parse("Атаковать", state()).action)
+    }
+
+    @Test fun recognizesRestWaitAndLook() {
+        val s = state()
+        assertEquals(GameAction.Rest, GameCommandParser.parse("Хочу поспать", s).action)
+        assertEquals(GameAction.Wait, GameCommandParser.parse("Подождать", s).action)
+        assertTrue(GameCommandParser.parse("Осмотреться", s).response!!.contains("Каменная дорога"))
+    }
+
+    @Test fun itemActionsOnlyTargetOwnedItems() {
+        val s = state("market_square")
+        assertEquals(GameAction.Use("bread"), GameCommandParser.parse("Съесть ржаной хлеб", s).action)
+        assertEquals(GameAction.Equip("knife"), GameCommandParser.parse("Экипировать складной нож", s).action)
+        val missing = GameCommandParser.parse("Использовать зелье лечения", s)
+        assertNull(missing.action)
+        assertTrue(missing.response!!.contains("инвентаре"))
+    }
+
+    @Test fun recognizesQuestAndStatActions() {
+        val s = state("guild_hall").copy(player = Player(locationId = "guild_hall", unspentPoints = 1))
+        assertEquals(GameAction.AcceptQuest("cart"), GameCommandParser.parse("Взять задание cart", s).action)
+        assertEquals(GameAction.Allocate("strength"), GameCommandParser.parse("Распределить очко в силу", s).action)
+    }
+
+    @Test fun deadGameDoesNotParseNewActions() {
+        val s = state().copy(gameOver = true)
+        val parsed = GameCommandParser.parse("Пойду к воротам", s)
+        assertNull(parsed.action)
+        assertEquals("Эта история завершена.", parsed.response)
+    }
+}
