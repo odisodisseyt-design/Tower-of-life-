@@ -82,7 +82,7 @@ object GameEngine {
   val q=s.quests.firstOrNull{it.id==id&&it.status=="active"} ?: return ActionResult(s,"Активное задание не найдено.",false)
   val giver=s.npcs.firstOrNull{it.id==q.giverId}
   if(giver?.locationId!=s.player.locationId) return ActionResult(s,"Вернись к заказчику, чтобы сдать задание.",false)
-  val ready=when(q.objective){"cart"->flag(s,"cart_clue")&&flag(s,"beast_defeated");"beast"->flag(s,"beast_defeated");"herbs"->(s.inventory.firstOrNull{it.id=="moon_mint"}?.quantity?:0)>=3;else->false}
+  val ready=when(q.objective){"cart"->flag(s,"cart_clue")&&flag(s,"beast_defeated");"beast"->flag(s,"beast_defeated");"herbs"->flag(s,"herbs");else->false}
   if(!ready)return ActionResult(s,"Условия задания ещё не выполнены.",false)
   var n=s.copy(quests=s.quests.map{if(it.id==id)it.copy(status="completed")else it},player=s.player.copy(gold=s.player.gold+q.rewardGold,experience=s.player.experience+q.rewardExp))
   n=levelUp(n)
@@ -192,9 +192,8 @@ object GameEngine {
   return ActionResult(s.copy(player=s.player.copy(stats=ns,unspentPoints=s.player.unspentPoints-1)),"Характеристика увеличена.")
  }
  private fun tick(s:GameState,minutes:Int):ActionResult {
-  val hours=max(1,minutes/60)
   val p=s.player
-  val h=(p.hunger+hours*2).coerceAtMost(100);val t=(p.thirst+hours*3).coerceAtMost(100);val f=(p.fatigue+max(1,minutes/30)).coerceAtMost(100)
+  val h=(p.hunger+max(1,minutes/180)).coerceAtMost(100);val t=(p.thirst+max(1,minutes/90)).coerceAtMost(100);val f=(p.fatigue+max(1,minutes/60)).coerceAtMost(100)
   val hp=if(h>=90||t>=90||f>=95)max(1,p.health-1)else p.health
   val newTime=s.worldMinutes+minutes
   val hour=((newTime/60)%24).toInt()
