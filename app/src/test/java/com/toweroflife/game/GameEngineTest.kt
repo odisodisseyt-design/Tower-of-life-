@@ -92,6 +92,23 @@ class GameEngineTest {
   val healed=GameEngine.perform(crafted.state,GameAction.Use("bandage"))
   assertEquals(75,healed.state.player.health)
  }
+
+ @Test fun bandageStopsAnUntreatedBleedingWoundAndPreventsFurtherLoss() {
+  val injury=BodyInjury("bleed_test","torso","Рваная рана",30,"Глубокая рана",10)
+  val body=BodyState(
+   parts=BodyState().parts.map{if(it.id=="torso")it.copy(bleeding=2)else it},
+   injuries=listOf(injury)
+  )
+  val wounded=fresh().copy(player=fresh().player.copy(health=70,body=body),inventory=listOf(WorldSeed.marketItems.first{it.id=="bandage"}))
+  val treated=GameEngine.perform(wounded,GameAction.Use("bandage"))
+  assertTrue(treated.success)
+  assertTrue(treated.state.player.body.injuries.first().treated)
+  assertEquals(0,treated.state.player.body.parts.first{it.id=="torso"}.bleeding)
+  val afterTime=GameEngine.perform(treated.state,GameAction.Wait)
+  assertEquals(treated.state.player.health,afterTime.state.player.health)
+  assertTrue(afterTime.state.player.alive)
+ }
+
  @Test fun needsAdvanceGraduallyWithTime() {
   val next=GameEngine.perform(fresh(),GameAction.Wait).state.player
   assertEquals(1,next.hunger)
