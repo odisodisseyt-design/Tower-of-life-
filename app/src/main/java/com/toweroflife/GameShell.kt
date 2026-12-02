@@ -39,6 +39,14 @@ private fun compareVersions(left:String,right:String):Int {
 fun GameShell(storage:GameStorage,initial:GameState,export:(String)->Unit,openUrl:(String)->Unit) {
  var state by remember { mutableStateOf(initial) }
  val context=LocalContext.current
+ val aiProvider=remember { AiProvider(context) }
+ val aiPrefs=remember { context.getSharedPreferences("ai_provider_settings",0) }
+ val coroutineScope= rememberCoroutineScope()
+ var aiEndpoint by remember { mutableStateOf(aiPrefs.getString("endpoint","https://api.openai.com/v1/chat/completions") ?: "https://api.openai.com/v1/chat/completions") }
+ var aiModel by remember { mutableStateOf(aiPrefs.getString("model","") ?: "") }
+ var aiKeyInput by remember { mutableStateOf("") }
+ var aiBusy by remember { mutableStateOf(false) }
+ var aiStatus by remember { mutableStateOf("ИИ не влияет на механику и не обязателен для игры.") }
  var saveId by remember { mutableStateOf(initial.saveId) }
  var tab by remember { mutableStateOf(if(state.flags.any{it.key=="character_created"})"home" else "create") }
  var notice by remember { mutableStateOf("Твой путь только начинается.") }
