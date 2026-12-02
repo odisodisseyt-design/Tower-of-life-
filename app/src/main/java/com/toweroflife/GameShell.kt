@@ -138,7 +138,10 @@ fun GameShell(storage:GameStorage,initial:GameState,export:(String)->Unit,openUr
    val result=withContext(Dispatchers.IO) {
     aiProvider.narrate(AiProviderSettings(aiEndpoint.trim(),aiModel.trim()),targetState,playerAction,verifiedOutcome,npcId,history)
    }
-   if(result is AiNarrationResult.Success) {
+   if(result is AiNarrationResult.Success &&
+    state.saveId==targetState.saveId &&
+    state.turn==targetState.turn &&
+    state.journal.lastOrNull()?.id==targetState.journal.lastOrNull()?.id) {
     val title=npcId?.let{id->"Разговор: "+(targetState.npcs.firstOrNull{it.id==id}?.name?: "собеседник")} ?: "Повествование"
     val entry=JournalEntry("ai_"+UUID.randomUUID().toString(),title,result.text,System.currentTimeMillis())
     val updated=targetState.copy(journal=(targetState.journal+entry).takeLast(300))
@@ -279,9 +282,9 @@ fun GameShell(storage:GameStorage,initial:GameState,export:(String)->Unit,openUr
       }
       Text("БЫСТРЫЕ ДЕЙСТВИЯ",color=Color(0xFFE2BD78),fontSize=9.sp,letterSpacing=1.5.sp,fontWeight=FontWeight.Bold,modifier=Modifier.padding(top=8.dp,bottom=5.dp))
       Row(horizontalArrangement=Arrangement.spacedBy(7.dp)) {
-       listOf("Осмотреться","Поговорить").forEach { label ->
-        OutlinedButton(onClick={command=if(label=="Осмотреться")"осмотреться" else "поговорить";if(label=="Осмотреться")sendCommand()},shape=RoundedCornerShape(18.dp),border=androidx.compose.foundation.BorderStroke(1.dp,Color(0x66D5BD96)),contentPadding=PaddingValues(horizontal=12.dp,vertical=5.dp)) { Text(label,color=Color(0xFFD9C8A8),fontSize=10.sp) }
-       }
+       OutlinedButton(onClick={command="осмотреться";sendCommand()},shape=RoundedCornerShape(18.dp),border=androidx.compose.foundation.BorderStroke(1.dp,Color(0x66D5BD96)),contentPadding=PaddingValues(horizontal=12.dp,vertical=5.dp)) { Text("Осмотреться",color=Color(0xFFD9C8A8),fontSize=10.sp) }
+       val nearbyNpc=state.npcs.firstOrNull{it.locationId==p.locationId}
+       if(nearbyNpc!=null) OutlinedButton(onClick={act(GameAction.Talk(nearbyNpc.id))},shape=RoundedCornerShape(18.dp),border=androidx.compose.foundation.BorderStroke(1.dp,Color(0x66D5BD96)),contentPadding=PaddingValues(horizontal=12.dp,vertical=5.dp)) { Text("Поговорить · "+nearbyNpc.name,color=Color(0xFFD9C8A8),fontSize=10.sp) }
       }
       if(state.enemy!=null) {
        val enemy=state.enemy!!
