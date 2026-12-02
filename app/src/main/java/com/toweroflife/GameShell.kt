@@ -48,9 +48,12 @@ fun GameShell(storage:GameStorage,initial:GameState,export:(String)->Unit,openUr
  val aiProvider=remember { AiProvider(context) }
  val aiPrefs=remember { context.getSharedPreferences("ai_provider_settings",0) }
  val coroutineScope= rememberCoroutineScope()
- var aiProviderId by remember { mutableStateOf(aiPrefs.getString("provider_id","openai") ?: "openai") }
- var aiEndpoint by remember { mutableStateOf(aiPrefs.getString("endpoint",AiProviderCatalog.byId(aiPrefs.getString("provider_id","openai") ?: "openai").endpoint) ?: AiProviderCatalog.byId("openai").endpoint) }
- var aiModel by remember { mutableStateOf(aiPrefs.getString("model","gpt-4.1-mini") ?: "gpt-4.1-mini") }
+ val savedProviderId=aiPrefs.getString("provider_id","openai") ?: "openai"
+ val savedProvider=AiProviderCatalog.byId(savedProviderId)
+ var aiProviderId by remember { mutableStateOf(savedProviderId) }
+ var aiEndpoint by remember { mutableStateOf(aiPrefs.getString("endpoint",savedProvider.endpoint) ?: savedProvider.endpoint) }
+ // Never use OpenAI's model as the fallback for a different provider.
+ var aiModel by remember { mutableStateOf(aiPrefs.getString("model",savedProvider.suggestedModel) ?: savedProvider.suggestedModel) }
  var aiKeyInput by remember { mutableStateOf("") }
  var providerMenuExpanded by remember { mutableStateOf(false) }
  var aiDetectionStatus by remember { mutableStateOf("Вставь ключ: приложение определит провайдера, если формат ключа это позволяет.") }
@@ -494,10 +497,9 @@ fun GameShell(storage:GameStorage,initial:GameState,export:(String)->Unit,openUr
         AiProviderCatalog.presets.forEach { preset ->
          DropdownMenuItem(text={Text(preset.name)},onClick={
           aiProviderId=preset.id
-          if(preset.id!="custom") {
-           aiEndpoint=preset.endpoint
-           if(preset.suggestedModel.isNotBlank()) aiModel=preset.suggestedModel
-          }
+          aiEndpoint=preset.endpoint
+          // Reset model on every provider switch; custom endpoint requires manual model entry.
+          aiModel=preset.suggestedModel
           aiDetectionStatus=if(preset.note.isBlank()) "Выбран провайдер: "+preset.name else preset.note
           providerMenuExpanded=false
          })
@@ -528,7 +530,7 @@ fun GameShell(storage:GameStorage,initial:GameState,export:(String)->Unit,openUr
        if(!valid) aiStatus="Нужен HTTPS endpoint. HTTP разрешён только для localhost/эмулятора."
        else if(aiKeyInput.isNotBlank()) {
         runCatching { aiProvider.saveApiKey(aiKeyInput.trim()); aiKeyInput="" }
-         .onSuccess { aiPrefs.edit().putString("provider_id",aiProviderId).putString("endpoint",endpoint).putString("model",aiModel.trim()).apply();aiStatus="Настройки и ключ сохранены." }
+         .onSuccess { aiPrefs.edit().putString("provider_id",aiProviderId).putString("provider_id",aiProviderId).putString("endpoint",endpoint).putString("model",aiModel.trim()).apply();aiStatus="Настройки и ключ сохранены." }
          .onFailure { aiStatus="Не удалось безопасно сохранить ключ." }
        } else {
         aiPrefs.edit().putString("endpoint",endpoint).putString("model",aiModel.trim()).apply()
