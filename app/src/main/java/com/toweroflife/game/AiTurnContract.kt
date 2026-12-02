@@ -94,6 +94,32 @@ object AiTurnValidator {
             player = player.copy(locationId = destination.id)
         }
 
+        val positiveInventory = proposal.inventory.filter { it.quantityDelta > 0 }
+        val negativeInventory = proposal.inventory.filter { it.quantityDelta < 0 }
+        if (positiveInventory.isNotEmpty()) {
+            if (player.locationId != "market_square" || negativeInventory.isNotEmpty())
+                return AiProposalResult.Rejected("Предметы можно купить только на рынке; нельзя получать их из воздуха.")
+            val cost = positiveInventory.sumOf { change ->
+                val item = WorldSeed.marketItems.firstOrNull { it.id == change.itemId }
+                    ?: return AiProposalResult.Rejected("Этот предмет нельзя купить в текущем каталоге.")
+                item.value * change.quantityDelta
+            }
+            if (proposal.goldDelta != -cost)
+                return AiProposalResult.Rejected("Покупка должна списывать точную стоимость предметов.")
+        } else if (proposal.goldDelta > 0) {
+            if (player.locationId != "market_square" || negativeInventory.isEmpty())
+                return AiProposalResult.Rejected("Золото нельзя создавать без подтверждённой продажи на рынке.")
+            val proceeds = negativeInventory.sumOf { change ->
+                val item = state.inventory.firstOrNull { it.id == change.itemId }
+                    ?: return AiProposalResult.Rejected("Нельзя продать отсутствующий предмет.")
+                (item.value * -change.quantityDelta) / 2
+            }
+            if (proposal.goldDelta != proceeds)
+                return AiProposalResult.Rejected("Выручка от продажи не совпадает с ценой предметов.")
+        } else if (proposal.goldDelta < 0 && positiveInventory.isEmpty()) {
+            return AiProposalResult.Rejected("Списание золота без покупки не подтверждено.")
+        }
+
         val newGold = player.gold + proposal.goldDelta
         if (newGold < 0) return AiProposalResult.Rejected("Недостаточно золота.")
         val newHealth = (player.health + proposal.playerHealthDelta).coerceIn(0, player.maxHealth)
@@ -124,8 +150,8 @@ object AiTurnValidator {
             if (change.quantityDelta < 0 && (existing == null || existing.quantity < -change.quantityDelta))
                 return AiProposalResult.Rejected("Предмет отсутствует или его недостаточно.")
             if (change.quantityDelta > 0) {
-                val template = (WorldSeed.starterItems + WorldSeed.marketItems).firstOrNull { it.id == change.itemId }
-                    ?: return AiProposalResult.Rejected("ИИ не может создавать неизвестные предметы.")
+                val template = WorldSeed.marketItems.firstOrNull { it.id == change.itemId }
+                    ?: return AiProposalResult.Rejected("ИИ не может создавать предметы или выдавать добычу без подтверждённого источника.")
                 if (existing == null) inventory = inventory + template.copy(quantity = change.quantityDelta)
                 else inventory = inventory.map { if (it.id == change.itemId) it.copy(quantity = it.quantity + change.quantityDelta) else it }
             } else {
