@@ -112,4 +112,27 @@ class GameEngineTest {
   assertEquals(6,upgraded.state.player.stats.strength)
   assertEquals(0,upgraded.state.player.unspentPoints)
  }
+ @Test fun explorationAndCombatAdvanceRelevantSkillsAndTrackWounds() {
+  val moved=GameEngine.perform(fresh(),GameAction.Move("ravenholm_gate")).state
+  assertTrue(moved.player.skills.any{it.id=="exploration"&&it.uses==1})
+  val combat=fresh().copy(enemy=Enemy("test","Враг",50,50,12,0,0,0))
+  val attacked=GameEngine.perform(combat,GameAction.Attack()).state
+  assertTrue(attacked.player.skills.any{it.id=="combat"&&it.uses==1})
+  assertTrue(attacked.player.body.injuries.isNotEmpty())
+  assertTrue(attacked.player.body.parts.any{it.condition<100})
+ }
+
+ @Test fun talkingTrainsSocialSkill() {
+  val s=fresh().copy(player=fresh().player.copy(locationId="ravenholm_gate"))
+  val result=GameEngine.perform(s,GameAction.Talk("marek"))
+  assertEquals(1,result.state.player.skills.first{it.id=="social"}.uses)
+ }
+
+ @Test fun oldSaveModelsHaveSafeDefaults() {
+  val player=Player()
+  assertEquals(6,player.body.parts.size)
+  assertTrue(player.body.injuries.isEmpty())
+  assertTrue(player.skills.isEmpty())
+ }
+
 }
