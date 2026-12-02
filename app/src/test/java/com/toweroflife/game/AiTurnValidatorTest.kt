@@ -149,6 +149,37 @@ class AiTurnValidatorTest {
         assertEquals("road_ravenholm", move.state.player.locationId)
     }
 
+    @Test fun totalLocationDestructionKillsOrdinaryOccupantsAndPlayerInside() {
+        val occupants = WorldSeed.npcs.map { it.copy(locationId = "ravenholm_gate") }
+        val state = GameState(
+            player = Player(locationId = "ravenholm_gate"),
+            npcs = occupants
+        )
+        val result = AiTurnValidator.apply(
+            state,
+            AiTurnProposal(worldFacts = listOf(AiWorldFact("ai_location_ravenholm_gate_destroyed", "1")))
+        )
+        assertTrue(result is AiProposalResult.Accepted)
+        val destroyed = (result as AiProposalResult.Accepted).state
+        assertTrue(destroyed.npcs.all { it.status == "dead" })
+        assertFalse(destroyed.player.alive)
+        assertEquals(0, destroyed.player.health)
+        assertTrue(destroyed.gameOver)
+    }
+
+    @Test fun destructionDoesNotKillNpcsOutsideAffectedLocation() {
+        val state = GameState()
+        val result = AiTurnValidator.apply(
+            state,
+            AiTurnProposal(worldFacts = listOf(AiWorldFact("ai_location_ravenholm_gate_destroyed", "1")))
+        )
+        assertTrue(result is AiProposalResult.Accepted)
+        val updated = (result as AiProposalResult.Accepted).state
+        state.npcs.filter { it.locationId != "ravenholm_gate" }.forEach { npc ->
+            assertEquals(npc.status, updated.npcs.first { it.id == npc.id }.status)
+        }
+    }
+
     @Test fun destroyedLocationFactMustReferenceKnownPlace() {
         val result = AiTurnValidator.apply(
             GameState(),
