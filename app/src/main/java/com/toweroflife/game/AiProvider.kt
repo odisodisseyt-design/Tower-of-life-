@@ -72,6 +72,12 @@ class AiProvider(context:Context) {
    append("\nПерсонаж: ").append(state.player.name).append(", класс: ").append(state.player.className).append(", уровень: ").append(state.player.level).append(".")
    state.enemy?.let{append("\nПротивник: ").append(it.name).append(", здоровье ").append(it.health).append("/").append(it.maxHealth).append(".")}
    append("\nИгровое время: ").append(state.worldMinutes).append(" минут.")
+   speaker?.let {
+    append("\nСобеседник: ").append(it.name).append(", роль: ").append(it.role)
+    append(". Описание: ").append(it.description)
+    append(". Известное приветствие: ").append(it.greeting)
+    append(". Отношение к игроку: ").append(it.relation)
+   }
   }
   return try {
    val request=JsonObject().apply {
