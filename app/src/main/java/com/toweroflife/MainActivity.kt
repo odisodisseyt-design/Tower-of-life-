@@ -196,7 +196,7 @@ private fun HomeScreen(name:String,clazz:String,log:String,onExplore:()->Unit,on
    Text("Равенхольм",fontSize=31.sp,fontWeight=FontWeight.Bold,color=Paper)
    Text("Приграничье Империи Арден",fontSize=13.sp,color=Quiet)
   }
-  Box(Modifier.size(54.dp).clip(CircleShape).background(Brush.linearGradient(listOf(Color(0xFF65533A),Color(0xFF27384A)))).border(1.dp,GoldDim,CircleShape),contentAlignment=Alignment.Center) { Icon(Icons.Default.Fort,null,tint=Gold,modifier=Modifier.size(29.dp)) }
+  Box(Modifier.size(54.dp).clip(CircleShape).background(Brush.linearGradient(listOf(Color(0xFF65533A),Color(0xFF27384A)))).border(1.dp,GoldDim,CircleShape),contentAlignment=Alignment.Center) { Icon(Icons.Default.Place,null,tint=Gold,modifier=Modifier.size(29.dp)) }
  }
  Spacer(Modifier.height(16.dp))
  Box(Modifier.fillMaxWidth().height(190.dp).clip(RoundedCornerShape(20.dp)).background(Brush.linearGradient(listOf(Color(0xFF33485A),Color(0xFF182638),Color(0xFF101722))))) {
@@ -225,8 +225,8 @@ private fun HomeScreen(name:String,clazz:String,log:String,onExplore:()->Unit,on
  Text("КУДА ОТПРАВИШЬСЯ?",color=Gold,fontSize=12.sp,letterSpacing=1.8.sp,fontWeight=FontWeight.Bold)
  Spacer(Modifier.height(9.dp))
  ActionTile("Городские ворота","Стража, торговцы и первые знакомства",Icons.Default.Castle){onAction("Направиться к городским воротам","Ты подходишь к воротам Равенхольма. Двое стражников внимательно осматривают путников. Один замечает твою непривычную одежду: «Эй. Издалека? Назови имя и цель визита».")}
- ActionTile("Следы на дороге","Свежая повозка и странные отпечатки",Icons.Default.Footprint){onAction("Осмотреть дорогу и следы повозки","Следы свежие, но рядом видны глубокие отпечатки когтей. Что-то крупное шло параллельно повозке, стараясь держаться за обочиной. На грязи блестит тёмная капля.")}
- ActionTile("Кромка леса","Тишина, которая кажется неправильной",Icons.Default.Forest){onAction("Свернуть к лесу","Лес начинается за полем. Под кронами заметно движение. Ветер приносит запах влажной земли и чего-то прелого. Это место не кажется безопасным.")}
+ ActionTile("Следы на дороге","Свежая повозка и странные отпечатки",Icons.Default.DirectionsWalk){onAction("Осмотреть дорогу и следы повозки","Следы свежие, но рядом видны глубокие отпечатки когтей. Что-то крупное шло параллельно повозке, стараясь держаться за обочиной. На грязи блестит тёмная капля.")}
+ ActionTile("Кромка леса","Тишина, которая кажется неправильной",Icons.Default.Park){onAction("Свернуть к лесу","Лес начинается за полем. Под кронами заметно движение. Ветер приносит запах влажной земли и чего-то прелого. Это место не кажется безопасным.")}
  Spacer(Modifier.height(10.dp))
  OutlinedButton(onClick=onExplore,modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(12.dp),colors=ButtonDefaults.outlinedButtonColors(contentColor=Gold)) { Icon(Icons.Default.Map,null); Spacer(Modifier.width(8.dp)); Text("ОТКРЫТЬ ОБЗОР МИРА") }
 }
