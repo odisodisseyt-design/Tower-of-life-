@@ -59,7 +59,7 @@ fun GameShell(storage:GameStorage,initial:GameState,export:(String)->Unit,openUr
  var aiNarrationError by remember { mutableStateOf("") }
  var activeConversationNpcId by remember { mutableStateOf<String?>(null) }
  var conversationHistory by remember { mutableStateOf<List<String>>(emptyList()) }
- var aiStatus by remember { mutableStateOf("ИИ не влияет на механику и не обязателен для игры.") }
+ var aiStatus by remember { mutableStateOf("ИИ — мастер игры. Без подключённого ИИ игровой ход недоступен.") }
  var saveId by remember { mutableStateOf(initial.saveId) }
  var tab by remember { mutableStateOf(if(state.flags.any{it.key=="character_created"})"home" else "create") }
  var notice by remember { mutableStateOf("Твой путь только начинается.") }
@@ -157,7 +157,7 @@ fun GameShell(storage:GameStorage,initial:GameState,export:(String)->Unit,openUr
      if(npcId!=null) conversationHistory=history+"NPC: "+result.text
     }
    } else if(result is AiNarrationResult.Failure) {
-    aiNarrationError=result.reason+" Игра продолжает работать без ИИ."
+    aiNarrationError=result.reason+" Ход не выполнен: проверь подключение и повтори действие."
    }
    aiNarrating=false
   }
