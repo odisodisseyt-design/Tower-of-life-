@@ -15,6 +15,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.google.gson.Gson
 import com.toweroflife.game.*
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import java.net.HttpURLConnection
+import java.net.URL
 
 @Composable
 fun GameShell(storage:GameStorage,initial:GameState,export:(String)->Unit) {
@@ -27,7 +32,7 @@ fun GameShell(storage:GameStorage,initial:GameState,export:(String)->Unit) {
  var appearance by remember { mutableStateOf("") }
  var bio by remember { mutableStateOf("") }
  var profession by remember { mutableStateOf("") }
- var clazz by remember { mutableStateOf("Искатель") }
+ var clazz by remember { mutableStateOf("Искатель") }\n var releases by remember { mutableStateOf<List<AppRelease>>(emptyList()) }\n var releaseStatus by remember { mutableStateOf("Проверка ещё не выполнялась.") }\n var checking by remember { mutableStateOf(false) }\n var refresh by remember { mutableIntStateOf(0) }\n LaunchedEffect(refresh) {\n  if(refresh>0) {\n   checking=true; releaseStatus="Запрос к GitHub…"\n   val response=withContext(Dispatchers.IO) { runCatching {\n    val connection=URL("https://api.github.com/repos/odisodisseyt-design/Tower-of-life-/releases?per_page=10").openConnection() as HttpURLConnection\n    connection.requestMethod="GET";connection.setRequestProperty("Accept","application/vnd.github+json");connection.setRequestProperty("User-Agent","Tower-of-Life-Android")\n    connection.connectTimeout=10000;connection.readTimeout=10000\n    if(connection.responseCode !in 200..299) error("HTTP "+connection.responseCode)\n    val array=JSONArray(connection.inputStream.bufferedReader().use{it.readText()})\n    buildList { for(i in 0 until array.length()) {\n     val item=array.getJSONObject(i);val assets=item.optJSONArray("assets")?:JSONArray();var apk=""\n     for(j in 0 until assets.length()) { val asset=assets.getJSONObject(j);if(asset.optString("name").endsWith(".apk",true)){apk=asset.optString("browser_download_url");break} }\n     add(AppRelease(item.optString("tag_name"),item.optString("name"),item.optString("body"),item.optString("html_url"),apk))\n    } }\n   } }\n   releases=response.getOrNull()?:emptyList()\n   releaseStatus=when { response.isFailure->"Ошибка GitHub: "+(response.exceptionOrNull()?.message?:"неизвестная ошибка");releases.isEmpty()->"Опубликованных релизов пока нет. Workflow-сборки не являются релизами.";else->"Найдено релизов: "+releases.size }\n   checking=false\n  }\n }
  fun act(action:GameAction) {
   val result=GameEngine.perform(state,action)
   notice=result.message
