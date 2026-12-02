@@ -66,7 +66,7 @@ class MainActivity : ComponentActivity() {
     GameShell(storage,initial!!,export={json->
      val send=Intent(Intent.ACTION_SEND).apply { type="application/json";putExtra(Intent.EXTRA_SUBJECT,"Сохранение — Башня жизни");putExtra(Intent.EXTRA_TEXT,json) }
      startActivity(Intent.createChooser(send,"Экспорт сохранения"))
-    })
+    },openUrl={url->startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(url)))})
    }
   }
  }
