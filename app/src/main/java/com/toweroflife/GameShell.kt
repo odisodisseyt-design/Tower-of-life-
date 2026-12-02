@@ -544,7 +544,7 @@ fun GameShell(storage:GameStorage,initial:GameState,export:(String)->Unit,openUr
         aiPrefs.edit().putString("endpoint",endpoint).putString("model",aiModel.trim()).apply()
         coroutineScope.launch {
          val result=withContext(Dispatchers.IO) { aiProvider.narrate(AiProviderSettings(endpoint,aiModel.trim()),state,"Проверка соединения. Ответь одной короткой фразой, не меняя игровой мир.") }
-         aiStatus=when(result){is AiNarrationResult.Success->"Соединение успешно. Ответ: "+result.text.take(180);is AiNarrationResult.Failure->result.reason}
+         aiStatus=when(result){is AiNarrationResult.Success->"Соединение успешно. Ответ: "+result.text.take(180);is AiNarrationResult.TurnSuccess->"Соединение успешно. Структурированный ответ мастера получен.";is AiNarrationResult.Failure->result.reason}
          aiBusy=false
         }
        }
