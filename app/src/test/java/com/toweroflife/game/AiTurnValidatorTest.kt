@@ -40,13 +40,13 @@ class AiTurnValidatorTest {
 
     @Test fun acceptsKnownItemWithinCapacity() {
         val result = AiTurnValidator.apply(
-            GameState(),
-            AiTurnProposal(inventory = listOf(AiInventoryDelta("bread", 1)), goldDelta = -2)
+            GameState(player = Player(locationId = "market_square", gold = 12)),
+            AiTurnProposal(inventory = listOf(AiInventoryDelta("bandage", 1)), goldDelta = -8)
         )
         assertTrue(result is AiProposalResult.Accepted)
         val state = (result as AiProposalResult.Accepted).state
-        assertEquals(10, state.player.gold)
-        assertEquals(1, state.inventory.single { it.id == "bread" }.quantity)
+        assertEquals(4, state.player.gold)
+        assertEquals(1, state.inventory.single { it.id == "bandage" }.quantity)
     }
 
     @Test fun rejectsInvalidQuestTransition() {
@@ -58,4 +58,14 @@ class AiTurnValidatorTest {
         assertTrue(result is AiProposalResult.Rejected)
         assertEquals("available", original.quests.first { it.id == "cart" }.status)
     }
+    @Test fun cannotGetKnownStarterItemFromThinAir() {
+        val result = AiTurnValidator.apply(GameState(), AiTurnProposal(inventory = listOf(AiInventoryDelta("bread", 1))))
+        assertTrue(result is AiProposalResult.Rejected)
+    }
+
+    @Test fun cannotCreateGoldWithoutMarketSale() {
+        val result = AiTurnValidator.apply(GameState(), AiTurnProposal(goldDelta = 100))
+        assertTrue(result is AiProposalResult.Rejected)
+    }
+
 }
