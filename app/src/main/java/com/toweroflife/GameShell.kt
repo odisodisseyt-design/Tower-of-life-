@@ -249,11 +249,16 @@ fun GameShell(storage:GameStorage,initial:GameState,export:(String)->Unit,openUr
        }
        drawRect(Brush.verticalGradient(listOf(Color(0x55071013),Color.Transparent,Color(0xCC0A1115))))
       }
-      Column(Modifier.align(Alignment.TopStart).fillMaxWidth().padding(horizontal=20.dp, vertical=18.dp)) {
-       Text("ᛟ  БАШНЯ",color=Color(0xFFE7D1AC),fontWeight=FontWeight.Black,letterSpacing=3.sp,fontSize=15.sp)
-       Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
-        Text("ЭЙДАР · ПЕРВЫЙ ЭТАЖ",color=Color(0xFFD4B989),fontSize=9.sp,letterSpacing=1.2.sp)
-        Text("01 / 100",color=Color(0xFFD4B989),fontSize=9.sp,letterSpacing=1.2.sp)
+      Row(Modifier.align(Alignment.TopStart).fillMaxWidth().padding(horizontal=20.dp, vertical=18.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) {
+       Column {
+        Text("ᛟ  БАШНЯ",color=Color(0xFFE7D1AC),fontWeight=FontWeight.Black,letterSpacing=3.sp,fontSize=15.sp)
+        Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+         Text("ЭЙДАР · ПЕРВЫЙ ЭТАЖ",color=Color(0xFFD4B989),fontSize=9.sp,letterSpacing=1.2.sp)
+         Text("01 / 100",color=Color(0xFFD4B989),fontSize=9.sp,letterSpacing=1.2.sp)
+        }
+       }
+       TextButton(onClick={tab="journal"},contentPadding=PaddingValues(horizontal=10.dp,vertical=5.dp)) {
+        Text("▤  ЖУРНАЛ",color=Color(0xFFE7D1AC),fontSize=9.sp,letterSpacing=1.sp)
        }
       }
       Column(Modifier.align(Alignment.BottomStart).padding(start=22.dp,end=22.dp,bottom=20.dp)) {
