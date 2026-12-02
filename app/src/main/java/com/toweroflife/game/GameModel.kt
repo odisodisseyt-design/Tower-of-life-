@@ -1,0 +1,67 @@
+package com.toweroflife.game
+
+data class Stats(
+    val strength: Int = 5, val agility: Int = 5, val vitality: Int = 5,
+    val intelligence: Int = 5, val perception: Int = 5, val willpower: Int = 5
+)
+data class Player(
+    val id:String="player", val name:String="Путник", val gender:String="Не выбран", val age:Int=25,
+    val appearance:String="", val biography:String="", val profession:String="", val className:String="Искатель",
+    val level:Int=1, val experience:Int=0, val unspentPoints:Int=0, val stats:Stats=Stats(),
+    val locationId:String="road_ravenholm", val health:Int=100, val maxHealth:Int=100,
+    val hunger:Int=0, val thirst:Int=0, val fatigue:Int=0, val gold:Int=12, val alive:Boolean=true
+)
+data class Item(
+    val id:String, val name:String, val description:String, val category:String, val rarity:String="Обычный",
+    val weight:Double=0.1, val volume:Double=0.1, val quantity:Int=1, val value:Int=1,
+    val attack:Int=0, val defense:Int=0, val equipped:Boolean=false, val edible:Boolean=false, val healing:Int=0
+)
+data class Location(val id:String,val name:String,val region:String,val description:String,val exits:List<String>,val danger:Int=0,val safe:Boolean=false)
+data class Npc(val id:String,val name:String,val role:String,val locationId:String,val description:String,val greeting:String,val relation:Int=0)
+data class Quest(val id:String,val title:String,val description:String,val giverId:String,val status:String="available",val objective:String,val rewardGold:Int,val rewardExp:Int)
+data class Enemy(val id:String,val name:String,val health:Int,val maxHealth:Int,val attack:Int,val defense:Int,val exp:Int,val gold:Int)
+data class JournalEntry(val id:String,val title:String,val text:String,val timestamp:Long)
+data class WorldFlag(val key:String,val value:String)
+data class GameState(
+    val saveId:String="main", val player:Player=Player(), val inventory:List<Item> = emptyList(),
+    val locations:List<Location> = WorldSeed.locations, val npcs:List<Npc> = WorldSeed.npcs,
+    val quests:List<Quest> = WorldSeed.quests, val journal:List<JournalEntry> = emptyList(),
+    val flags:List<WorldFlag> = emptyList(), val discovered:List<String> = listOf("road_ravenholm"),
+    val enemy:Enemy?=null, val turn:Long=0, val worldMinutes:Long=480, val gameOver:Boolean=false
+)
+object WorldSeed {
+    val locations=listOf(
+        Location("road_ravenholm","Старая дорога","Окрестности Равенхольма","Каменная дорога между холмами. В грязи видны следы повозки и глубокие отпечатки когтей.",listOf("ravenholm_gate","forest_edge","old_quarry"),1),
+        Location("ravenholm_gate","Ворота Равенхольма","Империя Арден","Каменные стены приграничного города. Стража внимательно следит за незнакомцами.",listOf("road_ravenholm","market_square","guild_hall"),0,true),
+        Location("market_square","Рыночная площадь","Равенхольм","Шумный рынок. Пахнет хлебом, дымом и пряностями.",listOf("ravenholm_gate","inn","forge","apothecary")),
+        Location("inn","Таверна «Медный ворон»","Равенхольм","Низкие балки потемнели от дыма. Здесь можно поесть, отдохнуть и услышать слухи.",listOf("market_square"),0,true),
+        Location("guild_hall","Гильдия искателей","Равенхольм","Доска объявлений, карты окрестностей и столы для переговоров.",listOf("ravenholm_gate"),0,true),
+        Location("forge","Кузница","Равенхольм","Жар горна освещает инструменты и заготовки.",listOf("market_square")),
+        Location("apothecary","Алхимическая лавка","Равенхольм","Полки заставлены склянками, травами и порошками.",listOf("market_square")),
+        Location("forest_edge","Кромка приграничного леса","Окрестности","Под кронами сумрачно даже днём. Между деревьями кто-то движется.",listOf("road_ravenholm","deep_forest"),2),
+        Location("deep_forest","Приграничный лес","Астерион","Старые деревья стоят так тесно, что почти скрывают небо.",listOf("forest_edge","old_ruins"),3),
+        Location("old_quarry","Заброшенный карьер","Окрестности","В отвесных стенах видны старые выработки и следы недавнего лагеря.",listOf("road_ravenholm","old_ruins"),2),
+        Location("old_ruins","Старые руины","Окрестности","Обломки древних стен покрыты знаками, которых нет на современных картах.",listOf("deep_forest","old_quarry"),4)
+    )
+    val npcs=listOf(
+        Npc("marek","Марек","Старший стражник","ravenholm_gate","Седой ветеран с выцветшим плащом.","«Стой. Не припоминаю тебя. Откуда пришёл?»"),
+        Npc("elin","Элин","Торговка","market_square","Практичная женщина за прилавком.","«Смотри, не трогай то, за что не собираешься платить»."),
+        Npc("bram","Брам","Хозяин таверны","inn","Широкоплечий мужчина с добродушным лицом.","«Сначала еда, потом разговоры»."),
+        Npc("sera","Сера Вальд","Распорядитель гильдии","guild_hall","Собранная женщина со шрамом на подбородке.","«Ищешь работу? Начни с доски объявлений»."),
+        Npc("doran","Доран","Кузнец","forge","Дварф с обожжёнными руками.","«Покажи инструмент. По разговору металл не чинят»."),
+        Npc("vessa","Весса","Алхимик","apothecary","Эльфийка с чернильными пятнами на пальцах.","«Не нюхай открытые склянки»."),
+        Npc("iona","Иона","Лекарь","inn","Спокойная женщина с внимательным взглядом.","«Сядь. Покажи, где болит»."),
+        Npc("ren","Рен","Следопыт","guild_hall","Молчаливый молодой человек с луком.","«На старой дороге сегодня были свежие следы».")
+    )
+    val quests=listOf(
+        Quest("cart","Пропавшая повозка","Выясни, что случилось с торговой повозкой на старой дороге.","sera",objective="cart",rewardGold=18,rewardExp=35),
+        Quest("herbs","Травы для Вессы","Принеси три пучка лунной мяты из леса.","vessa",objective="herbs",rewardGold=10,rewardExp=20),
+        Quest("threat","Неспокойная дорога","Помоги разобраться с угрозой на старой дороге.","marek",objective="beast",rewardGold=15,rewardExp=30)
+    )
+    val starterItems=listOf(
+        Item("knife","Складной нож","Обычный складной нож. Лучше пустых рук.","weapon",weight=.35,volume=.2,value=3,attack=3),
+        Item("cloak","Дорожный плащ","Плотный плащ от ветра и дождя.","armor",weight=.8,volume=1.1,value=5,defense=1),
+        Item("bread","Ржаной хлеб","Плотный хлеб, утоляющий голод.","food",weight=.3,volume=.25,value=2,edible=true,quantity=2),
+        Item("water","Фляга воды","Фляга чистой воды.","drink",weight=.7,volume=.6,value=2,edible=true)
+    )
+}
