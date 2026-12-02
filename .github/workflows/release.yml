@@ -4,17 +4,12 @@ on:
   push:
     tags:
       - "v*"
-    branches:
-      - main
-      - roadmap/immersive-gameplay-foundation
-    paths:
-      - ".github/workflows/release.yml"
   workflow_dispatch:
     inputs:
       tag:
-        description: "Release tag to publish (for example v0.2.0)"
+        description: "Release tag to publish (for example v0.5.2)"
         required: true
-        default: "v0.5.1"
+        default: "v0.5.2"
 
 permissions:
   contents: write
@@ -38,14 +33,34 @@ jobs:
           gradle-version: "8.9"
 
       - name: Run regression tests
-        # AI game-master context and save-backed memory release v0.5.0
         run: gradle testDebugUnitTest
 
       - name: Run Android lint
         run: gradle lintDebug
 
-      - name: Build APK
-        run: gradle assembleDebug
+      - name: Prepare stable signing key
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          for name in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
+            if [ -z "${!name:-}" ]; then
+              echo "::error::Missing GitHub Actions secret: $name. See README.md section 'Stable Android updates'."
+              exit 1
+            fi
+          done
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/tower-of-life-release.jks"
+          echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/tower-of-life-release.jks" >> "$GITHUB_ENV"
+          echo "ANDROID_KEYSTORE_PASSWORD=$ANDROID_KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+          echo "ANDROID_KEY_ALIAS=$ANDROID_KEY_ALIAS" >> "$GITHUB_ENV"
+          echo "ANDROID_KEY_PASSWORD=$ANDROID_KEY_PASSWORD" >> "$GITHUB_ENV"
+
+      - name: Build signed release APK
+        run: gradle assembleRelease
 
       - name: Select release tag
         id: release
@@ -53,13 +68,11 @@ jobs:
         run: |
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
             echo "tag=${{ inputs.tag }}" >> "$GITHUB_OUTPUT"
-          elif [ "${{ github.ref_type }}" = "branch" ]; then
-            echo "tag=v0.5.1" >> "$GITHUB_OUTPUT"
           else
             echo "tag=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Publish GitHub Release with APK
+      - name: Publish GitHub Release with signed APK
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.release.outputs.tag }}
@@ -67,13 +80,9 @@ jobs:
           name: Башня жизни ${{ steps.release.outputs.tag }}
           generate_release_notes: true
           body: |
-            **Версия 0.5.1 — тестовая сборка.**
+            **Тестовая версия ${{ steps.release.outputs.tag }}.**
 
-            - Исправлена маршрутизация явных боевых действий через детерминированный движок.
-            - Расширено распознавание русских боевых формулировок.
-            - ИИ больше не может самостоятельно назначать урон, смерть NPC или разрушение локаций.
-            - Тяжёлая, быстрая и осторожная атаки имеют разные боевые компромиссы.
-
-            Это промежуточная тестовая версия. Возможны недоработки игрового цикла; сохраните экспорт сохранения перед тестированием.
-          files: app/build/outputs/apk/debug/app-debug.apk
+            APK подписан постоянным ключом проекта для установки поверх предыдущих версий.
+            Перед обновлением всё равно рекомендуется экспортировать сохранение.
+          files: app/build/outputs/apk/release/app-release.apk
           fail_on_unmatched_files: true
