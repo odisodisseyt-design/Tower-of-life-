@@ -511,19 +511,39 @@ fun GameShell(storage:GameStorage,initial:GameState,export:(String)->Unit,openUr
 }
 
 @Composable private fun GameCard(content:@Composable ColumnScope.()->Unit) {
- Card(colors=CardDefaults.cardColors(containerColor=Color(0xFF182536)),shape=RoundedCornerShape(15.dp),modifier=Modifier.fillMaxWidth().padding(vertical=5.dp)) { Column(Modifier.padding(14.dp),content=content) }
+ Card(colors=CardDefaults.cardColors(containerColor=Color(0xFF152321)),shape=RoundedCornerShape(17.dp),
+  border=androidx.compose.foundation.BorderStroke(1.dp,Color(0x33C6A878)),
+  modifier=Modifier.fillMaxWidth().padding(vertical=6.dp)) {
+  Column(Modifier.padding(15.dp),verticalArrangement=Arrangement.spacedBy(5.dp),content=content)
+ }
 }
 @Composable private fun GameField(value:String,onChange:(String)->Unit,label:String,lines:Int=1) {
- OutlinedTextField(value=value,onValueChange=onChange,label={Text(label)},modifier=Modifier.fillMaxWidth().padding(vertical=3.dp),minLines=lines,singleLine=lines==1)
+ OutlinedTextField(value=value,onValueChange=onChange,label={Text(label)},modifier=Modifier.fillMaxWidth().padding(vertical=4.dp),
+  minLines=lines,singleLine=lines==1,shape=RoundedCornerShape(14.dp),
+  colors=OutlinedTextFieldDefaults.colors(
+   focusedTextColor=Color(0xFFF0E8D8),unfocusedTextColor=Color(0xFFF0E8D8),
+   focusedBorderColor=Color(0xFFD8B982),unfocusedBorderColor=Color(0xFF40514C),
+   focusedLabelColor=Color(0xFFD8B982),unfocusedLabelColor=Color(0xFF9EADBE),
+   cursorColor=Color(0xFFE2BD78),focusedContainerColor=Color(0xFF101A1C),unfocusedContainerColor=Color(0xFF101A1C)
+  )
+ )
 }
 @Composable private fun Choice(text:String,selected:Boolean,onClick:()->Unit) {
  FilterChip(selected=selected,onClick=onClick,label={Text(text,fontSize=11.sp)},colors=FilterChipDefaults.filterChipColors(selectedContainerColor=Color(0xFF3B3428),selectedLabelColor=Color(0xFFE2BD78)))
 }
 @Composable private fun GameButton(text:String,enabled:Boolean=true,onClick:()->Unit) {
- Button(onClick=onClick,enabled=enabled,modifier=Modifier.fillMaxWidth().padding(vertical=3.dp),colors=ButtonDefaults.buttonColors(containerColor=Color(0xFFE2BD78),contentColor=Color(0xFF0B1018))) { Text(text,fontSize=11.sp,fontWeight=FontWeight.Bold) }
+ Button(onClick=onClick,enabled=enabled,modifier=Modifier.fillMaxWidth().padding(vertical=4.dp),
+  shape=RoundedCornerShape(14.dp),colors=ButtonDefaults.buttonColors(containerColor=Color(0xFFD8B982),contentColor=Color(0xFF101817),disabledContainerColor=Color(0xFF4A514A),disabledContentColor=Color(0xFF9EADBE)),
+  elevation=ButtonDefaults.buttonElevation(defaultElevation=2.dp,pressedElevation=0.dp)) {
+  Text(text,fontSize=11.sp,fontWeight=FontWeight.Bold,letterSpacing=.4.sp)
+ }
 }
 @Composable private fun GameActionRow(title:String,subtitle:String,onClick:()->Unit) {
- Column(Modifier.fillMaxWidth().padding(vertical=4.dp).background(Color(0xFF182536),RoundedCornerShape(12.dp)).clickable{onClick()}.padding(13.dp)) { Text(title,color=Color(0xFFF0E8D8),fontWeight=FontWeight.Bold);Text(subtitle,color=Color(0xFF9EADBE),fontSize=11.sp) }
+ Column(Modifier.fillMaxWidth().padding(vertical=5.dp).background(Color(0xFF142220),RoundedCornerShape(14.dp))
+  .border(1.dp,Color(0x2FC6A878),RoundedCornerShape(14.dp)).clickable{onClick()}.padding(14.dp)) {
+  Text(title,color=Color(0xFFF0E8D8),fontWeight=FontWeight.SemiBold,fontSize=14.sp)
+  Text(subtitle,color=Color(0xFFA8B5AD),fontSize=11.sp,lineHeight=16.sp,modifier=Modifier.padding(top=3.dp))
+ }
 }
 @Composable private fun Stat(label:String,value:String,modifier:Modifier=Modifier) { Column(modifier.padding(4.dp).background(Color(0xFF182536),RoundedCornerShape(10.dp)).padding(10.dp)){Text(label,color=Color(0xFF9EADBE),fontSize=8.sp);Text(value,color=Color(0xFFF0E8D8),fontWeight=FontWeight.Bold,fontSize=13.sp)} }
 @Composable private fun Need(label:String,value:Int) { Text(label+" · "+value+"%",color=Color(0xFF9EADBE),fontSize=11.sp);LinearProgressIndicator(progress={value/100f},modifier=Modifier.fillMaxWidth().height(5.dp),color=if(value>75)Color(0xFFE58E79)else Color(0xFFE2BD78),trackColor=Color(0xFF213247)) }
