@@ -57,9 +57,16 @@ object GameEngine {
   var msg="Ты прибываешь: "+to.name+". "+to.description
   if(id=="road_ravenholm"&&!flag(n,"cart_clue")) { msg+="\n\nУ обочины заметны следы колёс и глубокие отпечатки когтей."; n=setFlag(n,"cart_clue") }
   if(id=="forest_edge"&&!flag(n,"herbs")) msg+="\n\nУ влажных корней растёт серебристая лунная мята. Её можно собрать."
-  if(to.danger>=2 && n.enemy==null && !flag(n,"beast_defeated")) {
-   n=n.copy(enemy=Enemy("stalker","Дорожный падальщик",32,32,8,2,22,6))
-   msg+="\n\nИз зарослей выходит дорожный падальщик. Он перекрывает путь."
+  val encounter=when(id) {
+   "forest_edge" -> Enemy("stalker","Дорожный падальщик",32,32,8,2,22,6,"claw_fragment","Останки жилистого зверя с костяными наростами.")
+   "deep_forest" -> Enemy("thorn_wolf","Шипастый волк",44,44,11,3,34,9,"thorn_fang","Тело хищника покрыто жёсткими шипами.")
+   "old_quarry" -> Enemy("cave_crawler","Карьерный ползун",55,55,12,5,42,12,"stone_core","Панцирь существа расколот, внутри мерцает плотное ядро.")
+   "old_ruins" -> Enemy("ruin_sentinel","Страж руин",72,72,15,8,60,20,"rune_shard","Разбитый каменный страж рассыпался на рунические обломки.")
+   else -> null
+  }
+  if(to.danger>=2 && n.enemy==null && !flag(n,"defeated_"+id) && encounter!=null) {
+   n=n.copy(enemy=encounter)
+   msg+="\n\nИз укрытия выходит "+encounter.name+". Он перекрывает путь."
   }
   return ActionResult(log(n,"Переход: "+to.name,msg),msg)
  }
@@ -91,14 +98,20 @@ object GameEngine {
  private fun pickup(s:GameState,id:String):ActionResult {
   val item=when(id) {
    "moon_mint"->if(s.player.locationId=="forest_edge"&&!flag(s,"herbs"))Item("moon_mint","Лунная мята","Серебристая лекарственная трава.","material",weight=.05,volume=.04,quantity=3,value=3)else null
-   "claw_fragment"->if(flag(s,"beast_defeated")&&!flag(s,"claw"))Item("claw_fragment","Осколок когтя","Тёмный фрагмент когтя падальщика.","material",rarity="Необычный",weight=.1,volume=.05,value=8)else null
+   "loot"->if(flag(s,"loot_"+s.player.locationId)&&!flag(s,"collected_"+s.player.locationId)) when(s.player.locationId) {
+    "forest_edge"->Item("claw_fragment","Осколок когтя","Тёмный фрагмент когтя падальщика.","material",rarity="Необычный",weight=.1,volume=.05,value=8)
+    "deep_forest"->Item("thorn_fang","Шипастый клык","Клык лесного хищника с минеральными наростами.","material",rarity="Необычный",weight=.15,volume=.08,value=12)
+    "old_quarry"->Item("stone_core","Каменное ядро","Плотное ядро карьерного ползуна.","material",rarity="Редкий",weight=.8,volume=.4,value=20)
+    "old_ruins"->Item("rune_shard","Рунический осколок","Фрагмент древней рунической конструкции.","material",rarity="Редкий",weight=.2,volume=.1,value=28)
+    else->null
+   } else null
    else->null
   } ?: return ActionResult(s,"Такого предмета здесь нет.",false)
   val w=s.inventory.sumOf{it.weight*it.quantity}+item.weight*item.quantity
   val v=s.inventory.sumOf{it.volume*it.quantity}+item.volume*item.quantity
   if(s.inventory.size>=20||w>MAX_WEIGHT||v>MAX_VOLUME)return ActionResult(s,"Не хватает места: учитываются вес, объём и слоты.",false)
   var n=s.copy(inventory=s.inventory+item)
-  n=setFlag(n,if(id=="moon_mint")"herbs" else "claw")
+  n=setFlag(n,if(id=="moon_mint")"herbs" else "collected_"+s.player.locationId)
   return ActionResult(log(n,"Получен предмет: "+item.name,item.description),"Получено: "+item.name+" ×"+item.quantity)
  }
  private fun use(s:GameState,id:String):ActionResult {
@@ -153,7 +166,7 @@ object GameEngine {
   val remaining=e.health-dealt
   if(remaining<=0) {
    var n=s.copy(enemy=null,player=p.copy(experience=p.experience+e.exp,gold=p.gold+e.gold))
-   n=setFlag(n,"beast_defeated");n=levelUp(n)
+   n=setFlag(n,"beast_defeated");n=setFlag(n,"defeated_"+p.locationId);if(e.lootItemId!=null)n=setFlag(n,"loot_"+p.locationId);n=levelUp(n)
    return ActionResult(log(n,"Победа","Противник повержен. Получено "+e.exp+" опыта и "+e.gold+" монет."),"Ты наносишь "+dealt+" урона и побеждаешь. +"+e.exp+" опыта, +"+e.gold+" монет.")
   }
   val taken=max(1,e.attack-p.stats.vitality/3-(armor?.defense?:0))
