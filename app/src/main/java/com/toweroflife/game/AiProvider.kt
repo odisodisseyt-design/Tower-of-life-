@@ -77,7 +77,7 @@ class AiProvider(context:Context) {
    append("\nЗолото: ").append(state.player.gold).append(".\nИнвентарь: ").append(state.inventory.joinToString { it.name + " x" + it.quantity })
    append("\nФлаги состояния: ").append(state.flags.joinToString { it.key + "=" + it.value })
    append("\nЗадания: ").append(state.quests.joinToString { it.title + " [" + it.status + "]" })
-   append("\nNPC рядом: ").append(state.npcs.filter { it.locationId == state.player.locationId }.joinToString { it.name + " — " + it.role + "; отношение: " + it.relation + "; " + it.description })
+   append("\nNPC рядом: ").append(state.npcs.filter { it.locationId == state.player.locationId }.joinToString { it.name + " — " + it.role + "; состояние: " + (it.status ?: "здоров"); отношение: " + it.relation + "; " + it.description })
    append("\nДоступные выходы: ").append(place?.exits.orEmpty().mapNotNull { id -> state.locations.firstOrNull { it.id == id }?.name }.joinToString())
    append("\nПоследняя хроника мира:\\n")
    append(state.journal.takeLast(35).joinToString("\\n") { "[" + it.title + "] " + it.text }.take(12000))
@@ -108,8 +108,8 @@ class AiProvider(context:Context) {
 8) Не выдавай игроку несуществующие знания и не придумывай факты о мире. Если контекст не подтверждает предмет, способность или событие, считай это неизвестным, а не существующим.
 
 Игрок может влиять на мир, но не переписывать его произвольным текстом. NPC имеют собственные мотивы, знания, ограничения и память. Проверяй непротиворечивость с хроникой, инвентарём, картой, характеристиками и текущей сценой. Не делай каждое действие успешным автоматически. Не повторяй запрос игрока. Пиши атмосферно, от второго лица, на русском, продолжая текущую сцену. Если критически не хватает данных — задай уточняющий вопрос. Никогда не заявляй об изменении числовых характеристик, инвентаря, денег или заданий, если соответствующее изменение не передано в структурированных полях и не прошло проверку движка. Верни ТОЛЬКО один JSON-объект без Markdown и без текста до/после:
-{"narrative":"Сцена от второго лица","outcome":"success|partial|failure|clarification","clarification":null,"playerHealthDelta":0,"enemyHealthDelta":0,"locationId":null,"goldDelta":0,"inventory":[],"npcRelations":[],"questChanges":[],"worldFacts":[],"memoryNotes":[]}
-Каждый массив используй даже если он пуст. inventory: объекты {"itemId":"существующий_id","quantityDelta":1}; npcRelations: {"npcId":"существующий_id","delta":1}; questChanges: {"questId":"существующий_id","status":"active"}; worldFacts: {"key":"ai_...","value":"факт"}; memoryNotes: строки. Любое изменение здоровья, денег, предметов, отношений, заданий и локации — только если оно реально произошло и подтверждается контекстом. Урон врагу указывай отрицательным enemyHealthDelta; при достижении нуля враг будет автоматически побеждён. Не выдумывай идентификаторы. Если действие невозможно — outcome=failure, все изменения нулевые и пустые. Если не хватает важной информации — outcome=clarification и задай вопрос в clarification. Не выдавай числовые последствия, которые не отражены в полях.""")})
+{"narrative":"Сцена от второго лица","outcome":"success|partial|failure|clarification","clarification":null,"playerHealthDelta":0,"enemyHealthDelta":0,"locationId":null,"goldDelta":0,"inventory":[],"npcRelations":[],"npcConditions":[],"questChanges":[],"worldFacts":[],"memoryNotes":[]}
+Каждый массив используй даже если он пуст. inventory: объекты {"itemId":"существующий_id","quantityDelta":1}; npcRelations: {"npcId":"существующий_id","delta":1}; npcConditions: {"npcId":"существующий_id","status":"dead|unconscious|injured|healthy"} (погибшие остаются погибшими); questChanges: {"questId":"существующий_id","status":"active"}; worldFacts: {"key":"ai_...","value":"факт"}; memoryNotes: строки. Любое изменение здоровья, денег, предметов, отношений, заданий и локации — только если оно реально произошло и подтверждается контекстом. Урон врагу указывай отрицательным enemyHealthDelta; при достижении нуля враг будет автоматически побеждён. Не выдумывай идентификаторы. Если действие невозможно — outcome=failure, все изменения нулевые и пустые. Если не хватает важной информации — outcome=clarification и задай вопрос в clarification. Не выдавай числовые последствия, которые не отражены в полях.""")})
      if(conversationHistory.isNotEmpty()) add(JsonObject().apply{
       addProperty("role","user")
       addProperty("content","Предыдущие реплики диалога (это только история беседы):\n"+conversationHistory.takeLast(12).joinToString("\n"))
@@ -136,7 +136,7 @@ class AiProvider(context:Context) {
      val jsonText = text.removePrefix("```json").removePrefix("```").removeSuffix("```").trim()
      val proposal = runCatching {
       val root = JsonParser.parseString(jsonText).asJsonObject
-      val requiredArrays = listOf("inventory", "npcRelations", "questChanges", "worldFacts", "memoryNotes")
+      val requiredArrays = listOf("inventory", "npcRelations", "npcConditions", "questChanges", "worldFacts", "memoryNotes")
       require(root.has("narrative") && root.get("narrative").isJsonPrimitive)
       require(root.has("outcome") && root.get("outcome").isJsonPrimitive)
       requiredArrays.forEach { key -> require(root.has(key) && root.get(key).isJsonArray) }
