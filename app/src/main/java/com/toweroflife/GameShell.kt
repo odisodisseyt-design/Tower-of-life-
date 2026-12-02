@@ -25,8 +25,13 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.util.UUID
 
-private const val INSTALLED_VERSION = "0.3.1"
 private data class AppRelease(val tag:String,val title:String,val notes:String,val page:String,val apk:String)
+private fun compareVersions(left:String,right:String):Int {
+ fun parts(value:String)=value.trim().removePrefix("v").removePrefix("V").substringBefore("-").split(".").map { it.toIntOrNull()?:0 }
+ val a=parts(left);val b=parts(right)
+ for(i in 0 until maxOf(a.size,b.size)) { val diff=(a.getOrElse(i){0}).compareTo(b.getOrElse(i){0});if(diff!=0)return diff }
+ return 0
+}
 
 @Composable
 fun GameShell(storage:GameStorage,initial:GameState,export:(String)->Unit,openUrl:(String)->Unit) {
@@ -54,6 +59,7 @@ fun GameShell(storage:GameStorage,initial:GameState,export:(String)->Unit,openUr
  var profession by remember { mutableStateOf("") }
  var clazz by remember { mutableStateOf("Искатель") }
  var releases by remember { mutableStateOf<List<AppRelease>>(emptyList()) }
+ val installedVersion = BuildConfig.VERSION_NAME
  var releaseStatus by remember { mutableStateOf("Проверка ещё не выполнялась.") }
  var checking by remember { mutableStateOf(false) }
  var refresh by remember { mutableIntStateOf(0) }
@@ -72,8 +78,14 @@ fun GameShell(storage:GameStorage,initial:GameState,export:(String)->Unit,openUr
      add(AppRelease(item.optString("tag_name"),item.optString("name"),item.optString("body"),item.optString("html_url"),apk))
     } }
    } }
-   releases=response.getOrNull()?:emptyList()
-   releaseStatus=when { response.isFailure->"Ошибка GitHub: "+(response.exceptionOrNull()?.message?:"неизвестная ошибка");releases.isEmpty()->"Опубликованных релизов пока нет. Workflow-сборки не являются релизами.";else->"Найдено релизов: "+releases.size }
+   releases=response.getOrNull()?.filter { it.tag.isNotBlank() }?.sortedWith { a,b -> compareVersions(b.tag,a.tag) } ?: emptyList()
+   val latest = releases.firstOrNull()
+   releaseStatus=when {
+    response.isFailure -> "Не удалось получить релизы GitHub: "+(response.exceptionOrNull()?.message?:"неизвестная ошибка")
+    latest==null -> "Опубликованных релизов пока нет. Сборки Actions не считаются релизами."
+    compareVersions(latest.tag,installedVersion)<=0 -> "Последний релиз: "+latest.tag+". Установлена актуальная версия "+installedVersion+"."
+    else -> "Последний релиз: "+latest.tag+". Доступно обновление (установлена "+installedVersion+")."
+   }
    checking=false
   }
  }
@@ -267,12 +279,15 @@ fun GameShell(storage:GameStorage,initial:GameState,export:(String)->Unit,openUr
      Text("Сохранение хранится локально в SQLite. Экспорт создаёт резервную копию JSON.",color=Color(0xFF9EADBE),fontSize=12.sp)
      Text("ОБНОВЛЕНИЯ ПРИЛОЖЕНИЯ",color=Color(0xFFE2BD78),fontWeight=FontWeight.Bold)
      GameButton(if(checking)"ПРОВЕРКА…" else "ПРОВЕРИТЬ GITHUB RELEASES",enabled=!checking){refresh++}
-     Text(releaseStatus,color=Color(0xFF9EADBE),fontSize=12.sp)
-     releases.forEach { release ->
+     Text("Установленная версия: "+installedVersion,color=Color(0xFF9EADBE),fontSize=12.sp)
+     Text(releaseStatus,color=if(releases.firstOrNull()?.let{compareVersions(it.tag,installedVersion)<=0}==true)Color(0xFF8DAE91) else Color(0xFFE2BD78),fontSize=12.sp)
+     releases.take(1).forEach { release ->
+      val updateAvailable=compareVersions(release.tag,installedVersion)>0
       GameCard {
        Text(release.tag+" · "+release.title,color=Color(0xFFE2BD78),fontWeight=FontWeight.Bold)
        if(release.notes.isNotBlank())Text(release.notes.take(400),color=Color(0xFF9EADBE),fontSize=11.sp)
-       GameButton(if(release.apk.isNotBlank())"СКАЧАТЬ APK" else "ОТКРЫТЬ РЕЛИЗ") { openUrl(if(release.apk.isNotBlank())release.apk else release.page) }
+       if(updateAvailable) GameButton(if(release.apk.isNotBlank())"СКАЧАТЬ ОБНОВЛЕНИЕ" else "ОТКРЫТЬ РЕЛИЗ") { openUrl(if(release.apk.isNotBlank())release.apk else release.page) }
+       else Text("Установлена актуальная версия",color=Color(0xFF8DAE91),fontWeight=FontWeight.Bold,fontSize=12.sp)
       }
      }
      GameButton("ОТКРЫТЬ ВСЕ РЕЛИЗЫ"){openUrl("https://github.com/odisodisseyt-design/Tower-of-life-/releases")}
