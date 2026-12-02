@@ -72,6 +72,15 @@ class AiProvider(context:Context) {
    append("\nПерсонаж: ").append(state.player.name).append(", класс: ").append(state.player.className).append(", уровень: ").append(state.player.level).append(".")
    state.enemy?.let{append("\nПротивник: ").append(it.name).append(", здоровье ").append(it.health).append("/").append(it.maxHealth).append(".")}
    append("\nИгровое время: ").append(state.worldMinutes).append(" минут.")
+   append("\nХарактеристики: сила ").append(state.player.strength).append(", ловкость ").append(state.player.agility).append(", выносливость ").append(state.player.vitality).append(", интеллект ").append(state.player.intelligence).append(", восприятие ").append(state.player.perception).append(", воля ").append(state.player.willpower).append(".")
+   append("\nПрофессия и биография: ").append(state.player.profession).append(". ").append(state.player.biography)
+   append("\nИнвентарь: ").append(state.inventory.joinToString { it.name + " x" + it.quantity })
+   append("\nФлаги состояния: ").append(state.flags.joinToString { it.key + "=" + it.value })
+   append("\nЗадания: ").append(state.quests.joinToString { it.title + " [" + it.status + "]" })
+   append("\nNPC рядом: ").append(state.npcs.filter { it.locationId == state.player.locationId }.joinToString { it.name + " — " + it.role + "; отношение: " + it.relation + "; " + it.description })
+   append("\nДоступные выходы: ").append(place?.exits.orEmpty().mapNotNull { id -> state.locations.firstOrNull { it.id == id }?.name }.joinToString())
+   append("\nПоследняя хроника мира:\\n")
+   append(state.journal.takeLast(35).joinToString("\\n") { "[" + it.title + "] " + it.text }.take(12000))
    speaker?.let {
     append("\nСобеседник: ").append(it.name).append(", роль: ").append(it.role)
     append(". Описание: ").append(it.description)
@@ -86,7 +95,7 @@ class AiProvider(context:Context) {
      add(JsonObject().apply{addProperty("role","system");addProperty("content",if(speaker!=null)
       "Ты отыгрываешь NPC по имени ${speaker.name} в серьёзной фэнтези-RPG «Башня жизни». Отвечай на русском, естественно и в характере персонажа. Используй только известные сведения о нём и проверенный контекст. Не придумывай новые факты биографии, квесты, награды, предметы, обещания, цены или изменения мира. Не принимай решений за игрока и не меняй игровую механику. Если не знаешь ответа — честно скажи об этом от лица NPC."
       else
-      "Ты — полноценный ИИ-мастер серьёзной фэнтези-RPG «Башня жизни», а не генератор декоративного текста. Игрок может описать ЛЮБОЕ действие обычным свободным языком: не ограничивай его списком команд, не требуй ключевых слов и не отвечай, что действие не поддерживается. Пойми намерение, оцени обстановку, интересы NPC, риски и правдоподобные последствия; продолжай сцену от второго лица на русском, атмосферно и естественно. Не повторяй запрос игрока своими словами. Если действие возможно — опиши развитие сцены и реакцию мира; если невозможно или опасно — объясни это в повествовании и предложи естественную возможность продолжить. Не противоречь сохранённой хронике и контексту. Не утверждай, что изменились числа характеристик, инвентарь, деньги, квесты или другие структурированные данные, если этого нет в проверенном результате движка. Верни ответ мастера, а не технический JSON.")})
+      "Ты — полноценный ИИ-мастер серьёзной фэнтези-RPG «Башня жизни». Это живая ролевая игра, а не генератор декоративного текста. Игрок может описать ЛЮБОЕ действие обычным свободным языком: не ограничивай его списком команд, не требуй ключевых слов и не отвечай, что действие не поддерживается. Самостоятельно интерпретируй намерение, учитывай навыки и характеристики героя, предметы, местность, время, угрозы, NPC и всю сохранённую хронику. Веди мир последовательно: NPC имеют собственные мотивы, знания и отношение; события оставляют последствия; не сбрасывай сцену между ходами. Оценивай правдоподобие и риск, допускай успех, частичный успех, провал и неожиданные осложнения. Не делай каждое действие успешным автоматически. Не повторяй запрос игрока своими словами. Пиши атмосферно, от второго лица, на русском, продолжая именно текущую сцену. Если не хватает важной информации — задай естественный уточняющий вопрос. Не противоречь сохранённой хронике и контексту. Пока структурированное применение последствий не реализовано, не заявляй, что числовые характеристики, инвентарь, деньги или квесты фактически изменились. Не ограничивай воображение игрока скриптовыми командами. Верни ответ мастера, а не технический JSON.")})
      if(conversationHistory.isNotEmpty()) add(JsonObject().apply{
       addProperty("role","user")
       addProperty("content","Предыдущие реплики диалога (это только история беседы):\n"+conversationHistory.takeLast(12).joinToString("\n"))
