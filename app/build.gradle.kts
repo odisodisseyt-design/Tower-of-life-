@@ -3,14 +3,57 @@ plugins {
  id("org.jetbrains.kotlin.android")
  id("org.jetbrains.kotlin.plugin.compose")
 }
+
+val signingStorePath = System.getenv("ANDROID_KEYSTORE_PATH")
+val signingStorePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+val signingKeyAlias = System.getenv("ANDROID_KEY_ALIAS")
+val signingKeyPassword = System.getenv("ANDROID_KEY_PASSWORD")
+val hasReleaseSigning = listOf(signingStorePath, signingStorePassword, signingKeyAlias, signingKeyPassword).all { !it.isNullOrBlank() }
+
 android {
  namespace = "com.toweroflife"
  compileSdk = 35
- defaultConfig { applicationId = "com.toweroflife"; minSdk = 26; targetSdk = 35; versionCode = 7; versionName = "0.5.1" }
- compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
+ defaultConfig {
+  applicationId = "com.toweroflife"
+  minSdk = 26
+  targetSdk = 35
+  versionCode = 8
+  versionName = "0.5.2"
+ }
+ if (hasReleaseSigning) {
+  signingConfigs {
+   create("stableRelease") {
+    storeFile = file(signingStorePath!!)
+    storePassword = signingStorePassword
+    keyAlias = signingKeyAlias
+    keyPassword = signingKeyPassword
+   }
+  }
+ }
+ buildTypes {
+  getByName("release") {
+   isMinifyEnabled = false
+   if (hasReleaseSigning) signingConfig = signingConfigs.getByName("stableRelease")
+  }
+ }
+ compileOptions {
+  sourceCompatibility = JavaVersion.VERSION_17
+  targetCompatibility = JavaVersion.VERSION_17
+ }
  kotlinOptions { jvmTarget = "17" }
  buildFeatures { compose = true; buildConfig = true }
 }
+
+if (!hasReleaseSigning) {
+ tasks.configureEach {
+  if (name == "assembleRelease") {
+   doFirst {
+    throw GradleException("Stable release signing is required. Configure ANDROID_KEYSTORE_PATH, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS and ANDROID_KEY_PASSWORD.")
+   }
+  }
+ }
+}
+
 dependencies {
  implementation(platform("androidx.compose:compose-bom:2024.12.01"))
  implementation("androidx.activity:activity-compose:1.10.0")
