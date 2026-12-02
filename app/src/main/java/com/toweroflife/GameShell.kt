@@ -160,6 +160,7 @@ fun GameShell(storage:GameStorage,initial:GameState,export:(String)->Unit) {
        if(state.player.locationId=="market_square")GameButton("ПРОДАТЬ"){act(GameAction.Sell(item.id))}
       }
      }
+     if(state.player.locationId=="forge"||state.player.locationId=="inn")GameButton("ИЗГОТОВИТЬ БИНТ"){act(GameAction.Craft("bandage"))}
      if(state.player.locationId=="market_square") {
       Text("ТОВАРЫ НА РЫНКЕ",color=Color(0xFFE2BD78),fontWeight=FontWeight.Bold)
       (WorldSeed.starterItems+WorldSeed.marketItems).filter{it.id=="bread"||it.id=="water"||it.id=="cloth"||it.id=="bandage"||it.id=="torch"||it.id=="rope"}.forEach{item->GameActionRow(item.name,item.value.toString()+" монеты"){act(GameAction.Buy(item.id))}}
