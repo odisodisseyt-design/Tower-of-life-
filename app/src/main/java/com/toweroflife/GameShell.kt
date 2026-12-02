@@ -81,10 +81,11 @@ fun GameShell(storage:GameStorage,initial:GameState,export:(String)->Unit) {
       Text(p.name+" · "+p.className,color=Color(0xFF9EADBE),fontSize=12.sp)
      }
      GameCard { Text("ПОСЛЕДНЕЕ СОБЫТИЕ",color=Color(0xFFE2BD78),fontWeight=FontWeight.Bold);Text(notice,color=Color(0xFFF0E8D8),fontSize=14.sp) }
-     if(state.enemy!=null) {
+     val currentEnemy=state.enemy
+     if(currentEnemy!=null) {
       GameCard {
-       Text("ОПАСНОСТЬ: "+state.enemy.name,color=Color(0xFFE58E79),fontWeight=FontWeight.Bold)
-       Text("Здоровье: "+state.enemy.health+"/"+state.enemy.maxHealth,color=Color(0xFF9EADBE))
+       Text("ОПАСНОСТЬ: "+currentEnemy.name,color=Color(0xFFE58E79),fontWeight=FontWeight.Bold)
+       Text("Здоровье: "+currentEnemy.health+"/"+currentEnemy.maxHealth,color=Color(0xFF9EADBE))
        GameButton("АТАКОВАТЬ"){act(GameAction.Attack())}
        GameButton("СИЛЬНЫЙ УДАР"){act(GameAction.Attack("heavy"))}
        GameButton("ОТСТУПИТЬ"){act(GameAction.Flee)}
