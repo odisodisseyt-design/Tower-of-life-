@@ -34,6 +34,7 @@ fun GameShell(storage:GameStorage,initial:GameState,export:(String)->Unit,openUr
  var saveId by remember { mutableStateOf(initial.saveId) }
  var tab by remember { mutableStateOf(if(state.flags.any{it.key=="character_created"})"home" else "create") }
  var notice by remember { mutableStateOf("Твой путь только начинается.") }
+ var command by remember { mutableStateOf("") }
  val importLauncher=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
   uri?.let { selected ->
    val json=runCatching { context.contentResolver.openInputStream(selected)?.bufferedReader()?.use { it.readText() } }.getOrNull()
@@ -81,6 +82,32 @@ fun GameShell(storage:GameStorage,initial:GameState,export:(String)->Unit,openUr
   notice=result.message
   if(result.success) { state=result.state;storage.save(state,state.player.name);rememberActiveSave(state.saveId) }
  }
+ fun sendCommand() {
+  val q=command.trim().lowercase()
+  if(q.isBlank()) return
+  val loc=state.locations.firstOrNull{it.id==state.player.locationId}
+  val destination=loc?.exits.orEmpty().mapNotNull{id->state.locations.firstOrNull{it.id==id}}.firstOrNull{dest->
+   val n=dest.name.lowercase()
+   q.contains(n)||q.contains(n.substringBefore(" "))||q.contains(n.replace("старые ",""))
+  }
+  when {
+   state.gameOver -> notice="Эта история завершена."
+   q.contains("атак")||q.contains("удар")||q.contains("напад") -> if(state.enemy!=null)act(GameAction.Attack(if(q.contains("сильн"))"heavy" else "normal")) else notice="Сейчас рядом нет противника."
+   q.contains("отступ")||q.contains("сбежать")||q.contains("бежать") -> if(state.enemy!=null)act(GameAction.Flee) else notice="Отступать сейчас не от кого."
+   q.contains("отдох")||q.contains("поспать")||q=="спать" -> act(GameAction.Rest)
+   q.contains("подожд")||q.contains("ждать") -> act(GameAction.Wait)
+   q.contains("собрать")||q.contains("подобрать") -> if(state.player.locationId=="forest_edge")act(GameAction.Pickup("moon_mint")) else notice="Здесь пока нечего собирать."
+   q.contains("останки")||q.contains("добыть") -> act(GameAction.Pickup("loot"))
+   q.contains("осмотреться")||q.contains("что вокруг") -> notice=loc?.description?:"Осмотреться не удалось."
+   destination!=null && (q.contains("иди")||q.contains("пойду")||q.contains("путь")||q.contains("направ")||q.contains("перей")) -> act(GameAction.Move(destination.id))
+   q.contains("поговор")||q.contains("говор")||q.contains("спрос") -> {
+    val npc=state.npcs.firstOrNull{it.locationId==state.player.locationId && (q.contains(it.name.lowercase())||q.contains(it.role.lowercase()))}
+    if(npc!=null)act(GameAction.Talk(npc.id)) else notice="Назови имя собеседника или его занятие."
+   }
+   else -> notice="Пока не удалось понять действие. Попробуй: «осмотреться», «пойти к воротам», «поговорить с Мареком», «отдохнуть» или «атаковать»."
+  }
+  command=""
+ }
  Column(Modifier.fillMaxSize().background(Color(0xFF0B1018))) {
   if(tab!="create") {
    Column(Modifier.fillMaxWidth().background(Color(0xFF111B28)).padding(16.dp)) {
@@ -122,13 +149,14 @@ fun GameShell(storage:GameStorage,initial:GameState,export:(String)->Unit,openUr
       Text(loc?.description?:"",color=Color(0xFFF0E8D8),fontSize=14.sp)
       Text("День первый · "+String.format("%02d:%02d",(state.worldMinutes/60)%24,state.worldMinutes%60),color=Color(0xFF9EADBE),fontSize=11.sp)
      }
-     Row { Stat("УРОВЕНЬ",p.level.toString(),Modifier.weight(1f));Stat("ЗДОРОВЬЕ",p.health.toString()+"/"+p.maxHealth,Modifier.weight(1f));Stat("МОНЕТЫ",p.gold.toString(),Modifier.weight(1f)) }
+     Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) { Stat("УРОВЕНЬ",p.level.toString(),Modifier.weight(1f));Stat("МОНЕТЫ",p.gold.toString(),Modifier.weight(1f));Stat("ОПЫТ",p.experience.toString()+"/"+(p.level*100),Modifier.weight(1f)) }
      GameCard {
-      Text("СОСТОЯНИЕ",color=Color(0xFFE2BD78),fontWeight=FontWeight.Bold)
+      Text("СОСТОЯНИЕ ПЕРСОНАЖА",color=Color(0xFFE2BD78),fontWeight=FontWeight.Bold)
       Need("Голод",p.hunger);Need("Жажда",p.thirst);Need("Усталость",p.fatigue)
       Text(p.name+" · "+p.className,color=Color(0xFF9EADBE),fontSize=12.sp)
+      Text("Самочувствие: "+when { !p.alive -> "погиб"; p.hunger>=90||p.thirst>=90||p.fatigue>=95 -> "истощение"; p.fatigue>=70 -> "сильная усталость"; p.hunger>=70||p.thirst>=70 -> "нуждается в припасах"; else -> "стабильное" },color=Color(0xFFB7C7D8),fontSize=12.sp)
      }
-     GameCard { Text("ПОСЛЕДНЕЕ СОБЫТИЕ",color=Color(0xFFE2BD78),fontWeight=FontWeight.Bold);Text(notice,color=Color(0xFFF0E8D8),fontSize=14.sp) }
+     GameCard { Text("ХРОНИКА",color=Color(0xFFE2BD78),fontWeight=FontWeight.Bold);Text(notice,color=Color(0xFFF0E8D8),fontSize=15.sp,lineHeight=23.sp) }
      val currentEnemy=state.enemy
      if(currentEnemy!=null) {
       GameCard {
@@ -248,6 +276,13 @@ fun GameShell(storage:GameStorage,initial:GameState,export:(String)->Unit,openUr
      }
      GameButton("ОТКРЫТЬ ВСЕ РЕЛИЗЫ"){openUrl("https://github.com/odisodisseyt-design/Tower-of-life-/releases")}
     }
+   }
+  }
+  if(tab!="create" && tab!="settings") Surface(color=Color(0xFF111B28),tonalElevation=8.dp) {
+   Row(Modifier.fillMaxWidth().padding(horizontal=12.dp, vertical=8.dp),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
+    OutlinedTextField(value=command,onValueChange={command=it},modifier=Modifier.weight(1f),placeholder={Text("Что будешь делать?")},singleLine=true,shape=RoundedCornerShape(18.dp),colors=OutlinedTextFieldDefaults.colors(focusedTextColor=Color(0xFFF0E8D8),unfocusedTextColor=Color(0xFFF0E8D8),focusedBorderColor=Color(0xFFE2BD78),unfocusedBorderColor=Color(0xFF46566A)))
+    Spacer(Modifier.width(8.dp))
+    Button(onClick={sendCommand()},enabled=command.isNotBlank(),shape=RoundedCornerShape(16.dp),colors=ButtonDefaults.buttonColors(containerColor=Color(0xFFE2BD78),contentColor=Color(0xFF0B1018))) { Text("➤") }
    }
   }
   if(tab!="create") NavigationBar(containerColor=Color(0xFF111B28)) {
