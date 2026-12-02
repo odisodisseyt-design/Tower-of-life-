@@ -171,4 +171,17 @@ class GameEngineTest {
   assertTrue(result.state.gameOver)
  }
 
+
+ @Test fun lethalAttackEndsCombatBeforeEnemyCanRetaliate() {
+  val s=fresh().copy(
+   player=fresh().player.copy(health=73),
+   enemy=Enemy("fragile","Раненый противник",1,1,99,0,50,20)
+  )
+  val result=GameEngine.perform(s,GameAction.Attack("careful"))
+  assertNull(result.state.enemy)
+  assertEquals(73,result.state.player.health)
+  assertTrue(result.state.player.alive)
+  assertTrue(result.state.flags.any{it.key=="defeated_"+result.state.player.locationId})
+ }
+
 }
