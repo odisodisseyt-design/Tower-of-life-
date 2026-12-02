@@ -4,12 +4,16 @@ on:
   push:
     tags:
       - "v*"
+    branches:
+      - main
+    paths:
+      - ".github/workflows/release.yml"
   workflow_dispatch:
     inputs:
       tag:
         description: "Release tag to publish (for example v0.2.0)"
         required: true
-        default: "v0.3.0"
+        default: "v0.3.1"
 
 permissions:
   contents: write
@@ -47,6 +51,8 @@ jobs:
         run: |
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
             echo "tag=${{ inputs.tag }}" >> "$GITHUB_OUTPUT"
+          elif [ "${{ github.ref_type }}" = "branch" ]; then
+            echo "tag=v0.3.1" >> "$GITHUB_OUTPUT"
           else
             echo "tag=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
           fi
