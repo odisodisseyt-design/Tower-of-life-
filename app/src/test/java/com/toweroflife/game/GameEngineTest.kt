@@ -45,7 +45,29 @@ class GameEngineTest {
   val water=GameEngine.perform(bread.state,GameAction.Use("water"))
   assertTrue(water.state.player.thirst<80)
  }
- @Test fun npcMovesAccordingToDailySchedule() {\n  val s=GameState(player=Player(locationId="inn"),worldMinutes=18*60L)\n  val next=GameEngine.perform(s,GameAction.Wait).state\n  assertEquals("inn",next.npcs.first{it.id=="sera"}.locationId)\n  assertEquals("inn",next.npcs.first{it.id=="ren"}.locationId)\n }\n @Test fun questCannotBeTurnedInAwayFromItsGiver() {\n  val atGuild=GameState(player=Player(locationId="guild_hall"),flags=listOf(WorldFlag("cart_clue","1"),WorldFlag("beast_defeated","1")),quests=WorldSeed.quests.map{if(it.id=="cart")it.copy(status="active")else it})\n  val away=GameEngine.perform(atGuild.copy(player=atGuild.player.copy(locationId="road_ravenholm")),GameAction.CompleteQuest("cart"))\n  assertFalse(away.success)\n  val returned=GameEngine.perform(atGuild,GameAction.CompleteQuest("cart"))\n  assertTrue(returned.success)\n }\n @Test fun craftedBandageConsumesMaterialsAndHeals() {\n  val s=fresh().copy(player=fresh().player.copy(locationId="forge",health=60),inventory=listOf(Item("cloth","Полотно","Ткань","material",quantity=1),Item("moon_mint","Лунная мята","Трава","material",quantity=3)))\n  val crafted=GameEngine.perform(s,GameAction.Craft("bandage"))\n  assertTrue(crafted.success)\n  assertEquals(2,crafted.state.inventory.first{it.id=="moon_mint"}.quantity)\n  assertFalse(crafted.state.inventory.any{it.id=="cloth"})\n  val healed=GameEngine.perform(crafted.state,GameAction.Use("bandage"))\n  assertEquals(75,healed.state.player.health)\n }\n @Test fun statPointsCannotBeSpentWhenEmpty() {
+ @Test fun npcMovesAccordingToDailySchedule() {
+  val s=GameState(player=Player(locationId="inn"),worldMinutes=18*60L)
+  val next=GameEngine.perform(s,GameAction.Wait).state
+  assertEquals("inn",next.npcs.first{it.id=="sera"}.locationId)
+  assertEquals("inn",next.npcs.first{it.id=="ren"}.locationId)
+ }
+ @Test fun questCannotBeTurnedInAwayFromItsGiver() {
+  val atGuild=GameState(player=Player(locationId="guild_hall"),flags=listOf(WorldFlag("cart_clue","1"),WorldFlag("beast_defeated","1")),quests=WorldSeed.quests.map{if(it.id=="cart")it.copy(status="active")else it})
+  val away=GameEngine.perform(atGuild.copy(player=atGuild.player.copy(locationId="road_ravenholm")),GameAction.CompleteQuest("cart"))
+  assertFalse(away.success)
+  val returned=GameEngine.perform(atGuild,GameAction.CompleteQuest("cart"))
+  assertTrue(returned.success)
+ }
+ @Test fun craftedBandageConsumesMaterialsAndHeals() {
+  val s=fresh().copy(player=fresh().player.copy(locationId="forge",health=60),inventory=listOf(Item("cloth","Полотно","Ткань","material",quantity=1),Item("moon_mint","Лунная мята","Трава","material",quantity=3)))
+  val crafted=GameEngine.perform(s,GameAction.Craft("bandage"))
+  assertTrue(crafted.success)
+  assertEquals(2,crafted.state.inventory.first{it.id=="moon_mint"}.quantity)
+  assertFalse(crafted.state.inventory.any{it.id=="cloth"})
+  val healed=GameEngine.perform(crafted.state,GameAction.Use("bandage"))
+  assertEquals(75,healed.state.player.health)
+ }
+ @Test fun statPointsCannotBeSpentWhenEmpty() {
   val r=GameEngine.perform(fresh(),GameAction.Allocate("strength"))
   assertFalse(r.success)
   val earned=fresh().copy(player=fresh().player.copy(unspentPoints=1))
