@@ -26,6 +26,21 @@ class AiProviderCatalogTest {
         }
         assertEquals("custom", AiProviderCatalog.byId("missing").id)
     }
+
+    @Test fun openRouter402ExplainsCreditAndKeyLimits() {
+        val noCredits = """{"error":{"code":402,"message":"Insufficient credits","metadata":{"limit_source":"openrouter_credits"}}}"""
+        val keyLimit = """{"error":{"code":402,"message":"Key limit exceeded","metadata":{"limit_source":"openrouter_key_limit"}}}"""
+        val inFlight = """{"error":{"code":402,"message":"Budget exhausted","metadata":{"limit_source":"openrouter_in_flight_budget"}}}"""
+        assertTrue(formatProviderHttpError(402, noCredits).contains("кредиты"))
+        assertTrue(formatProviderHttpError(402, keyLimit).contains("лимит расходов этого API-ключа"))
+        assertTrue(formatProviderHttpError(402, inFlight, "30").contains("30 сек."))
+    }
+
+    @Test fun providerAuthAndModelErrorsAreActionable() {
+        assertTrue(formatProviderHttpError(401, """{"error":{"message":"bad key"}}""").contains("HTTP 401"))
+        assertTrue(formatProviderHttpError(404, """{"error":{"message":"model not found"}}""").contains("имя модели"))
+    }
+
     @Test fun keyDetectionDoesNotOverwriteManuallySelectedModel() {
         assertEquals("openai/gpt-4.1", AiProviderCatalog.modelAfterKeyDetection("openai", "openai/gpt-4.1", "openrouter"))
         assertEquals("openai/gpt-4.1-mini", AiProviderCatalog.modelAfterKeyDetection("openai", "gpt-4.1-mini", "openrouter"))
