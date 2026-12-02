@@ -1,6 +1,11 @@
 package com.toweroflife
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -46,6 +51,9 @@ fun GameShell(storage:GameStorage,initial:GameState,export:(String)->Unit,openUr
  var aiModel by remember { mutableStateOf(aiPrefs.getString("model","") ?: "") }
  var aiKeyInput by remember { mutableStateOf("") }
  var aiBusy by remember { mutableStateOf(false) }
+ var aiNarrating by remember { mutableStateOf(false) }
+ var activeConversationNpcId by remember { mutableStateOf<String?>(null) }
+ var conversationHistory by remember { mutableStateOf<List<String>>(emptyList()) }
  var aiStatus by remember { mutableStateOf("ИИ не влияет на механику и не обязателен для игры.") }
  var saveId by remember { mutableStateOf(initial.saveId) }
  var tab by remember { mutableStateOf(if(state.flags.any{it.key=="character_created"})"home" else "create") }
@@ -100,25 +108,99 @@ fun GameShell(storage:GameStorage,initial:GameState,export:(String)->Unit,openUr
   }
  }
  fun rememberActiveSave(id:String) { context.getSharedPreferences("tower_save",0).edit().putString("last_slot",id).apply() }
- fun act(action:GameAction) {
+ fun actionDescription(action:GameAction):String = when(action) {
+  is GameAction.Move -> "Перейти в "+(state.locations.firstOrNull{it.id==action.id}?.name?:action.id)
+  is GameAction.Talk -> "Поговорить с "+(state.npcs.firstOrNull{it.id==action.id}?.name?:action.id)
+  is GameAction.Attack -> "Атаковать противника"
+  GameAction.Flee -> "Отступить от противника"
+  GameAction.Rest -> "Отдохнуть"
+  GameAction.Wait -> "Подождать"
+  is GameAction.Pickup -> "Подобрать предметы"
+  is GameAction.Use -> "Использовать предмет"
+  is GameAction.Equip -> "Экипировать предмет"
+  is GameAction.AcceptQuest -> "Принять задание"
+  is GameAction.CompleteQuest -> "Завершить задание"
+  is GameAction.Buy -> "Купить предмет"
+  is GameAction.Sell -> "Продать предмет"
+  is GameAction.Craft -> "Изготовить предмет"
+  is GameAction.Allocate -> "Распределить характеристику"
+ }
+ fun requestAiNarration(
+  targetState:GameState,
+  playerAction:String,
+  verifiedOutcome:String,
+  npcId:String?=null,
+  history:List<String> = emptyList()
+ ) {
+  if(!aiProvider.hasApiKey() || aiModel.isBlank() || aiEndpoint.isBlank()) return
+  aiNarrating=true
+  coroutineScope.launch {
+   val result=withContext(Dispatchers.IO) {
+    aiProvider.narrate(AiProviderSettings(aiEndpoint.trim(),aiModel.trim()),targetState,playerAction,verifiedOutcome,npcId,history)
+   }
+   if(result is AiNarrationResult.Success) {
+    val title=npcId?.let{id->"Разговор: "+(targetState.npcs.firstOrNull{it.id==id}?.name?: "собеседник")} ?: "Повествование"
+    val entry=JournalEntry("ai_"+UUID.randomUUID().toString(),title,result.text,System.currentTimeMillis())
+    val updated=targetState.copy(journal=(targetState.journal+entry).takeLast(300))
+    state=updated
+    storage.save(updated,updated.player.name)
+    rememberActiveSave(updated.saveId)
+    if(npcId!=null) conversationHistory=history+"NPC: "+result.text
+   }
+   aiNarrating=false
+  }
+ }
+ fun act(action:GameAction,rawInput:String?=null) {
+  if(aiNarrating) return
   val result=GameEngine.perform(state,action)
   notice=result.message
-  if(result.success) { state=result.state;storage.save(state,state.player.name);rememberActiveSave(state.saveId) }
+  if(result.success) {
+   state=result.state
+   storage.save(state,state.player.name)
+   rememberActiveSave(state.saveId)
+   val npcId=(action as? GameAction.Talk)?.id
+   if(npcId!=null && aiProvider.hasApiKey() && aiModel.isNotBlank()) {
+    activeConversationNpcId=npcId
+    conversationHistory=listOf("NPC: "+result.message)
+   } else if(npcId==null) {
+    activeConversationNpcId=null
+    conversationHistory=emptyList()
+   }
+   requestAiNarration(state,rawInput?:actionDescription(action),result.message,npcId,if(npcId!=null)conversationHistory else emptyList())
+  }
  }
  fun sendCommand() {
-  val parsed=GameCommandParser.parse(command,state)
+  val raw=command.trim()
   command=""
-  if(parsed.action!=null) act(parsed.action)
+  if(raw.isBlank() || aiNarrating) return
+  val endConversation=raw.lowercase() in listOf("уйти","пока","до свидания","закончить разговор","завершить разговор","отойти")
+  val speakerId=activeConversationNpcId
+  if(speakerId!=null && endConversation) {
+   activeConversationNpcId=null
+   conversationHistory=emptyList()
+   notice="Ты завершаешь разговор."
+   return
+  }
+  if(speakerId!=null) {
+   val history=conversationHistory+"Игрок: "+raw
+   conversationHistory=history
+   val npc=state.npcs.firstOrNull{it.id==speakerId}
+   requestAiNarration(state,"Ответь на реплику игрока: "+raw,
+    "Игрок продолжает разговор с "+(npc?.name?:"NPC")+". Никаких действий в игровом мире не выполняется.",speakerId,history)
+   return
+  }
+  val parsed=GameCommandParser.parse(raw,state)
+  if(parsed.action!=null) act(parsed.action,raw)
   else if(parsed.response!=null) notice=parsed.response
  }
  Column(Modifier.fillMaxSize().background(Color(0xFF0B1018))) {
-  if(tab!="create") {
-   Column(Modifier.fillMaxWidth().background(Color(0xFF111B28)).padding(16.dp)) {
-    Text("TOWER OF LIFE",color=Color(0xFFE2BD78),fontWeight=FontWeight.Black,letterSpacing=2.sp)
-    Text("ЭЙДАР · ПЕРВЫЙ ЭТАЖ",color=Color(0xFF9EADBE),fontSize=10.sp)
+  if(tab!="create" && tab!="home") {
+   Column(Modifier.fillMaxWidth().background(Color(0xFF111B20)).padding(horizontal=18.dp, vertical=13.dp)) {
+    Text("БАШНЯ · ЭЙДАР",color=Color(0xFFE2BD78),fontWeight=FontWeight.Black,letterSpacing=2.sp)
+    Text("ПЕРВЫЙ ЭТАЖ · "+state.locations.firstOrNull{it.id==state.player.locationId}?.name.orEmpty(),color=Color(0xFF9EADBE),fontSize=10.sp)
    }
   }
-  Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp)) {
+  Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(if(tab=="home")0.dp else 16.dp)) {
    when(tab) {
     "create" -> {
      Text("ПЕРЕД ПОРОГОМ",color=Color(0xFFE2BD78),fontSize=11.sp,letterSpacing=2.sp)
@@ -145,51 +227,83 @@ fun GameShell(storage:GameStorage,initial:GameState,export:(String)->Unit,openUr
     "home" -> {
      val p=state.player
      val loc=state.locations.firstOrNull{it.id==p.locationId}
-     Text("ПЕРВЫЙ ЭТАЖ · ЭЙДАР",color=Color(0xFFE2BD78),fontSize=10.sp,letterSpacing=2.sp)
-     Text(loc?.name?:"",color=Color(0xFFF0E8D8),fontSize=30.sp,fontWeight=FontWeight.Bold)
-     Text(loc?.region?:"",color=Color(0xFF9EADBE))
-     GameCard {
-      Text(loc?.description?:"",color=Color(0xFFF0E8D8),fontSize=14.sp)
-      Text("День первый · "+String.format("%02d:%02d",(state.worldMinutes/60)%24,state.worldMinutes%60),color=Color(0xFF9EADBE),fontSize=11.sp)
-     }
-     Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) { Stat("УРОВЕНЬ",p.level.toString(),Modifier.weight(1f));Stat("МОНЕТЫ",p.gold.toString(),Modifier.weight(1f));Stat("ОПЫТ",p.experience.toString()+"/"+(p.level*100),Modifier.weight(1f)) }
-     GameCard {
-      Text("СОСТОЯНИЕ ПЕРСОНАЖА",color=Color(0xFFE2BD78),fontWeight=FontWeight.Bold)
-      Need("Голод",p.hunger);Need("Жажда",p.thirst);Need("Усталость",p.fatigue)
-      Text(p.name+" · "+p.className,color=Color(0xFF9EADBE),fontSize=12.sp)
-      Text("Самочувствие: "+when { !p.alive -> "погиб"; p.hunger>=90||p.thirst>=90||p.fatigue>=95 -> "истощение"; p.fatigue>=70 -> "сильная усталость"; p.hunger>=70||p.thirst>=70 -> "нуждается в припасах"; else -> "стабильное" },color=Color(0xFFB7C7D8),fontSize=12.sp)
-     }
-     Column(Modifier.fillMaxWidth().padding(top=10.dp,bottom=6.dp)) {
-      Text("ПРОИСХОДЯЩЕЕ",color=Color(0xFFE2BD78),fontSize=10.sp,letterSpacing=2.sp,fontWeight=FontWeight.Bold)
-      if(state.journal.isEmpty()) Text(notice,color=Color(0xFFF0E8D8),fontSize=16.sp,lineHeight=25.sp,modifier=Modifier.padding(vertical=12.dp))
-      else state.journal.takeLast(4).forEach { entry ->
-       Column(Modifier.fillMaxWidth().padding(vertical=9.dp)) {
-        Text(entry.title.uppercase(),color=Color(0xFFE2BD78),fontSize=9.sp,letterSpacing=1.2.sp,fontWeight=FontWeight.Bold)
-        Text(entry.text,color=Color(0xFFE7E0D3),fontSize=15.sp,lineHeight=24.sp,modifier=Modifier.padding(top=4.dp))
+     val time=String.format("%02d:%02d",(state.worldMinutes/60)%24,state.worldMinutes%60)
+     Box(Modifier.fillMaxWidth().height(300.dp)) {
+      Canvas(Modifier.fillMaxSize()) {
+       drawRect(Brush.verticalGradient(listOf(Color(0xFF172A35),Color(0xFF53665F),Color(0xFF192B2A),Color(0xFF0A1518))))
+       drawCircle(Brush.radialGradient(listOf(Color(0x88E6C99B),Color(0x00E6C99B)),center=Offset(size.width*.72f,size.height*.38f),radius=size.width*.42f),radius=size.width*.42f,center=Offset(size.width*.72f,size.height*.38f))
+       val far=Path().apply{moveTo(0f,size.height*.62f);lineTo(size.width*.16f,size.height*.38f);lineTo(size.width*.29f,size.height*.55f);lineTo(size.width*.48f,size.height*.31f);lineTo(size.width*.68f,size.height*.54f);lineTo(size.width*.84f,size.height*.36f);lineTo(size.width,size.height*.57f);lineTo(size.width,size.height);lineTo(0f,size.height);close()}
+       drawPath(far,Color(0xFF344C49))
+       val near=Path().apply{moveTo(0f,size.height*.77f);lineTo(size.width*.2f,size.height*.58f);lineTo(size.width*.36f,size.height*.7f);lineTo(size.width*.55f,size.height*.52f);lineTo(size.width*.76f,size.height*.7f);lineTo(size.width,size.height*.56f);lineTo(size.width,size.height);lineTo(0f,size.height);close()}
+       drawPath(near,Color(0xFF1D3833))
+       for(i in 0..9) {
+        val x=size.width*(i/9f)
+        val base=size.height*(.91f-((i%3)*.035f))
+        val h=size.height*(.22f+((i%4)*.035f))
+        val tree=Path().apply{moveTo(x,base-h);lineTo(x-h*.32f,base-h*.42f);lineTo(x-h*.14f,base-h*.42f);lineTo(x-h*.42f,base);lineTo(x+h*.42f,base);lineTo(x+h*.14f,base-h*.42f);lineTo(x+h*.32f,base-h*.42f);close()}
+        drawPath(tree,if(i%2==0)Color(0xFF102722) else Color(0xFF17312B))
        }
-       HorizontalDivider(color=Color(0xFF29394B))
+       drawRect(Brush.verticalGradient(listOf(Color(0x55071013),Color.Transparent,Color(0xCC0A1115))))
       }
-      if(notice.isNotBlank() && state.journal.lastOrNull()?.text!=notice)
-       Text(notice,color=Color(0xFF9EADBE),fontSize=12.sp,modifier=Modifier.padding(top=6.dp))
-     }
-     val currentEnemy=state.enemy
-     if(currentEnemy!=null) {
-      GameCard {
-       Text("ОПАСНОСТЬ: "+currentEnemy.name,color=Color(0xFFE58E79),fontWeight=FontWeight.Bold)
-       Text("Здоровье: "+currentEnemy.health+"/"+currentEnemy.maxHealth,color=Color(0xFF9EADBE))
-       GameButton("АТАКОВАТЬ"){act(GameAction.Attack())}
-       GameButton("СИЛЬНЫЙ УДАР"){act(GameAction.Attack("heavy"))}
-       GameButton("ОТСТУПИТЬ"){act(GameAction.Flee)}
+      Column(Modifier.align(Alignment.TopStart).fillMaxWidth().padding(horizontal=20.dp, vertical=18.dp)) {
+       Text("ᛟ  БАШНЯ",color=Color(0xFFE7D1AC),fontWeight=FontWeight.Black,letterSpacing=3.sp,fontSize=15.sp)
+       Text("ЭЙДАР  ·  ПЕРВЫЙ ЭТАЖ                         01 / 100",color=Color(0xFFD4B989),fontSize=9.sp,letterSpacing=1.2.sp)
       }
-     } else {
-      Text("ДОСТУПНЫЕ ПУТИ",color=Color(0xFFE2BD78),fontWeight=FontWeight.Bold)
-      loc?.exits.orEmpty().forEach { id->val dest=state.locations.firstOrNull{it.id==id}?:return@forEach;GameActionRow(dest.name,dest.description){act(GameAction.Move(id))} }
-      if(p.locationId=="forest_edge"&&!state.flags.any{it.key=="herbs"})GameActionRow("Собрать лунную мяту","Три пучка лекарственной травы"){act(GameAction.Pickup("moon_mint"))}
-      if(state.flags.any{it.key=="loot_"+p.locationId}&&!state.flags.any{it.key=="collected_"+p.locationId})GameActionRow("Осмотреть останки","Собрать пригодные материалы с поверженного существа"){act(GameAction.Pickup("loot"))}
-      if(loc?.safe==true)GameButton("ОТДОХНУТЬ"){act(GameAction.Rest)}
-      GameButton("ПОДОЖДАТЬ 30 МИНУТ"){act(GameAction.Wait)}
+      Column(Modifier.align(Alignment.BottomStart).padding(start=22.dp,end=22.dp,bottom=20.dp)) {
+       Text(loc?.region?.uppercase()?: "НЕИЗВЕДАННЫЕ ЗЕМЛИ",color=Color(0xFFE2C99E),fontSize=9.sp,letterSpacing=2.sp,fontWeight=FontWeight.Bold)
+       Text(loc?.name?: "Эйдар",color=Color(0xFFF3EEE3),fontSize=32.sp,fontWeight=FontWeight.Medium,lineHeight=36.sp)
+       Text("ДЕНЬ ПЕРВЫЙ  ·  $time",color=Color(0xFFD5C6A8),fontSize=9.sp,letterSpacing=1.5.sp)
+      }
      }
-     if(state.gameOver)GameCard{Text("ИСТОРИЯ ОКОНЧЕНА",color=Color(0xFFE58E79),fontWeight=FontWeight.Black);Text("Смерть окончательна. Сохранение не удалено.",color=Color(0xFF9EADBE))}
+     Column(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color(0xFF142125),Color(0xFF0B1216)))).padding(horizontal=17.dp, vertical=16.dp)) {
+      Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) {
+       Text("ХРОНИКА СОБЫТИЙ",color=Color(0xFFE2BD78),fontSize=10.sp,letterSpacing=2.sp,fontWeight=FontWeight.Bold)
+       Text("ХОД "+state.turn.toString().padStart(2,'0'),color=Color(0xFF899994),fontSize=9.sp,letterSpacing=1.sp)
+      }
+      Row(Modifier.fillMaxWidth().padding(top=10.dp,bottom=12.dp),horizontalArrangement=Arrangement.spacedBy(7.dp)) {
+       Stat("УРОВЕНЬ",p.level.toString(),Modifier.weight(1f))
+       Stat("МОНЕТЫ",p.gold.toString(),Modifier.weight(1f))
+       Stat("ОПЫТ",p.experience.toString()+"/"+(p.level*100),Modifier.weight(1f))
+      }
+      state.journal.takeLast(5).forEach { entry ->
+       Column(Modifier.fillMaxWidth().padding(vertical=9.dp)) {
+        Text(entry.title.uppercase(),color=Color(0xFFC9A977),fontSize=8.sp,letterSpacing=1.5.sp,fontWeight=FontWeight.Bold)
+        Text(entry.text,color=Color(0xFFE6E2D9),fontSize=14.sp,lineHeight=22.sp,modifier=Modifier.padding(top=5.dp))
+       }
+       HorizontalDivider(color=Color(0xFF34413F))
+      }
+      if(aiNarrating) Text("✧  Повествование продолжается…",color=Color(0xFFD9BD8F),fontSize=11.sp,modifier=Modifier.padding(vertical=8.dp))
+      if(activeConversationNpcId!=null) {
+       Text("СОБЕСЕДНИК: "+(state.npcs.firstOrNull{it.id==activeConversationNpcId}?.name?:"NPC"),color=Color(0xFFD9BD8F),fontSize=10.sp,letterSpacing=1.sp)
+       TextButton(onClick={activeConversationNpcId=null;conversationHistory=emptyList();notice="Ты завершаешь разговор."}) { Text("ЗАВЕРШИТЬ РАЗГОВОР",color=Color(0xFFBDA77F),fontSize=10.sp) }
+      }
+      Text("БЫСТРЫЕ ДЕЙСТВИЯ",color=Color(0xFFE2BD78),fontSize=9.sp,letterSpacing=1.5.sp,fontWeight=FontWeight.Bold,modifier=Modifier.padding(top=8.dp,bottom=5.dp))
+      Row(horizontalArrangement=Arrangement.spacedBy(7.dp)) {
+       listOf("Осмотреться","Поговорить").forEach { label ->
+        OutlinedButton(onClick={command=if(label=="Осмотреться")"осмотреться" else "поговорить";if(label=="Осмотреться")sendCommand()},shape=RoundedCornerShape(18.dp),border=androidx.compose.foundation.BorderStroke(1.dp,Color(0x66D5BD96)),contentPadding=PaddingValues(horizontal=12.dp,vertical=5.dp)) { Text(label,color=Color(0xFFD9C8A8),fontSize=10.sp) }
+       }
+      }
+      if(state.enemy!=null) {
+       val enemy=state.enemy!!
+       GameCard {
+        Text("ОПАСНОСТЬ · "+enemy.name.uppercase(),color=Color(0xFFE58E79),fontWeight=FontWeight.Bold)
+        Text("Состояние противника: "+enemy.health+"/"+enemy.maxHealth,color=Color(0xFFB8C5C0),fontSize=11.sp)
+        GameButton("АТАКОВАТЬ"){act(GameAction.Attack())}
+        GameButton("СИЛЬНЫЙ УДАР"){act(GameAction.Attack("heavy"))}
+        GameButton("ОТСТУПИТЬ"){act(GameAction.Flee)}
+       }
+      } else {
+       loc?.exits.orEmpty().forEach { id ->
+        val dest=state.locations.firstOrNull{it.id==id}?:return@forEach
+        GameActionRow(dest.name,dest.description+" · опасность "+dest.danger+"/5"){act(GameAction.Move(id))}
+       }
+       if(p.locationId=="forest_edge"&&!state.flags.any{it.key=="herbs"})GameActionRow("Собрать лунную мяту","Три пучка лекарственной травы"){act(GameAction.Pickup("moon_mint"))}
+       if(state.flags.any{it.key=="loot_"+p.locationId}&&!state.flags.any{it.key=="collected_"+p.locationId})GameActionRow("Осмотреть останки","Собрать пригодные материалы"){act(GameAction.Pickup("loot"))}
+       if(loc?.safe==true)GameButton("ОТДОХНУТЬ"){act(GameAction.Rest)}
+       GameButton("ПОДОЖДАТЬ 30 МИНУТ"){act(GameAction.Wait)}
+      }
+      if(state.gameOver)GameCard{Text("ИСТОРИЯ ОКОНЧЕНА",color=Color(0xFFE58E79),fontWeight=FontWeight.Black);Text("Смерть окончательна. Сохранение не удалено.",color=Color(0xFF9EADBE))}
+     }
     }
     "map" -> {
      Text("КАРТА ЭЙДАРА",color=Color(0xFFE2BD78),fontSize=11.sp,letterSpacing=2.sp)
@@ -246,6 +360,23 @@ fun GameShell(storage:GameStorage,initial:GameState,export:(String)->Unit,openUr
       Text("НАВЫКИ",color=Color(0xFFE2BD78),fontWeight=FontWeight.Bold)
       if(p.skills.isEmpty())Text("Пока нет освоенных навыков. Они развиваются по мере действий.",color=Color(0xFF9EADBE),fontSize=12.sp)
       p.skills.forEach { skill -> Text(skill.name+" · ранг "+skill.rank+" · опыт "+skill.experience+" · применений "+skill.uses,color=Color(0xFFF0E8D8),fontSize=12.sp) }
+     }
+    }
+    "skills" -> {
+     Text("СПОСОБНОСТИ",color=Color(0xFFE2BD78),fontSize=11.sp,letterSpacing=2.sp)
+     Text("Навыки, выросшие из твоих действий",color=Color(0xFFF0E8D8),fontSize=25.sp,fontWeight=FontWeight.Medium)
+     if(state.player.skills.isEmpty()) GameCard { Text("Потенциал пока не раскрыт.",color=Color(0xFFE7E0D3));Text("Навыки развиваются через применение, обучение и особые условия.",color=Color(0xFF9EADBE),fontSize=12.sp) }
+     state.player.skills.forEach { skill -> GameCard {
+      Text(skill.name,color=Color(0xFFF0E8D8),fontWeight=FontWeight.Bold)
+      Text("Ранг "+skill.rank+" · опыт "+skill.experience+" · применений "+skill.uses,color=Color(0xFF9EADBE),fontSize=11.sp)
+      LinearProgressIndicator(progress={(skill.experience%100)/100f},modifier=Modifier.fillMaxWidth().padding(top=8.dp).height(4.dp),color=Color(0xFFD5B783),trackColor=Color(0xFF263B3A))
+     } }
+    }
+    "more" -> {
+     Text("СИСТЕМА БАШНИ",color=Color(0xFFE2BD78),fontSize=11.sp,letterSpacing=2.sp)
+     Text("Путеводитель",color=Color(0xFFF0E8D8),fontSize=28.sp,fontWeight=FontWeight.Medium)
+     listOf("map" to "Карта Эйдара","town" to "Жители и задания","journal" to "Журнал путешествия","settings" to "Настройки и сохранения").forEach { (id,label) ->
+      GameActionRow(label,"Открыть раздел"){tab=id}
      }
     }
     "inventory" -> {
@@ -355,15 +486,20 @@ fun GameShell(storage:GameStorage,initial:GameState,export:(String)->Unit,openUr
     }
    }
   }
-  if(tab!="create" && tab!="settings") Surface(color=Color(0xFF111B28),tonalElevation=8.dp) {
+  if(tab=="home") Surface(color=Color(0xFF101A1D),tonalElevation=8.dp) {
    Row(Modifier.fillMaxWidth().padding(horizontal=12.dp, vertical=8.dp),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
-    OutlinedTextField(value=command,onValueChange={command=it},modifier=Modifier.weight(1f),placeholder={Text("Что будешь делать?")},singleLine=true,shape=RoundedCornerShape(18.dp),colors=OutlinedTextFieldDefaults.colors(focusedTextColor=Color(0xFFF0E8D8),unfocusedTextColor=Color(0xFFF0E8D8),focusedBorderColor=Color(0xFFE2BD78),unfocusedBorderColor=Color(0xFF46566A)))
+    OutlinedTextField(value=command,onValueChange={command=it},modifier=Modifier.weight(1f),placeholder={Text(if(activeConversationNpcId!=null)"Ответить собеседнику…" else "Что будешь делать?")},singleLine=true,shape=RoundedCornerShape(18.dp),colors=OutlinedTextFieldDefaults.colors(focusedTextColor=Color(0xFFF0E8D8),unfocusedTextColor=Color(0xFFF0E8D8),focusedBorderColor=Color(0xFFE2BD78),unfocusedBorderColor=Color(0xFF46566A)))
     Spacer(Modifier.width(8.dp))
-    Button(onClick={sendCommand()},enabled=command.isNotBlank(),shape=RoundedCornerShape(16.dp),colors=ButtonDefaults.buttonColors(containerColor=Color(0xFFE2BD78),contentColor=Color(0xFF0B1018))) { Text("➤") }
+    Button(onClick={sendCommand()},enabled=command.isNotBlank()&&!aiNarrating,shape=RoundedCornerShape(16.dp),colors=ButtonDefaults.buttonColors(containerColor=Color(0xFFE2BD78),contentColor=Color(0xFF0B1018))) { Text("➤") }
    }
   }
-  if(tab!="create") NavigationBar(containerColor=Color(0xFF111B28)) {
-   listOf("home" to "Дом","map" to "Карта","town" to "Люди","character" to "Герой","inventory" to "Вещи","journal" to "Журнал","settings" to "Ещё").forEach{(id,label)->NavigationBarItem(selected=tab==id,onClick={tab=id},icon={Text(when(id){"home"->"⌂";"map"->"⌖";"town"->"♙";"character"->"◈";"inventory"->"◇";"journal"->"≡";else->"⚙"})},label={Text(label,fontSize=9.sp)},colors=NavigationBarItemDefaults.colors(selectedIconColor=Color(0xFFE2BD78),selectedTextColor=Color(0xFFE2BD78),indicatorColor=Color(0xFF213247),unselectedIconColor=Color(0xFF9EADBE),unselectedTextColor=Color(0xFF9EADBE)))}
+  if(tab!="create") NavigationBar(containerColor=Color(0xFF0A1115),contentColor=Color(0xFFE2BD78)) {
+   listOf("home" to "Игра","character" to "Герой","inventory" to "Вещи","skills" to "Навыки","more" to "Ещё").forEach{(id,label)->
+    NavigationBarItem(selected=tab==id || (id=="more" && tab in listOf("map","town","journal","settings")),onClick={tab=id},
+     icon={Text(when(id){"home"->"⌂";"character"->"◉";"inventory"->"▣";"skills"->"✧";else->"☰"},fontSize=18.sp)},
+     label={Text(label,fontSize=9.sp)},
+     colors=NavigationBarItemDefaults.colors(selectedIconColor=Color(0xFFE2BD78),selectedTextColor=Color(0xFFE2BD78),indicatorColor=Color(0xFF29352F),unselectedIconColor=Color(0xFF82918B),unselectedTextColor=Color(0xFF82918B)))
+   }
   }
  }
 }
