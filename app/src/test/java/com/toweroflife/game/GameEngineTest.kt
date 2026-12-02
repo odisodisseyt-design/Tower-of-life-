@@ -14,7 +14,7 @@ class GameEngineTest {
   assertTrue(allowed.success)
   assertEquals("ravenholm_gate",allowed.state.player.locationId)
  }
- @Test fun questCannotBeAcceptedFromAnotherLocation() {
+ @Test fun movementIsBlockedDuringCombat() {\n  val s=fresh().copy(enemy=Enemy("test","Враг",10,10,1,0,0,0))\n  val r=GameEngine.perform(s,GameAction.Move("ravenholm_gate"))\n  assertFalse(r.success)\n  assertEquals("road_ravenholm",r.state.player.locationId)\n }\n @Test fun inventorySlotLimitIsEnforced() {\n  val full=fresh().copy(player=fresh().player.copy(locationId="forest_edge"),inventory=(1..20).map{Item("slot_"+it,"Предмет","Описание","material")})\n  val r=GameEngine.perform(full,GameAction.Pickup("moon_mint"))\n  assertFalse(r.success)\n  assertEquals(20,r.state.inventory.size)\n }\n @Test fun questCannotBeAcceptedFromAnotherLocation() {
   val r=GameEngine.perform(fresh(),GameAction.AcceptQuest("cart"))
   assertFalse(r.success)
   val atGuild=fresh().copy(player=fresh().player.copy(locationId="guild_hall"))
