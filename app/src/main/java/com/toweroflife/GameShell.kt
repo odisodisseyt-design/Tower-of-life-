@@ -39,7 +39,7 @@ fun GameShell(storage:GameStorage,initial:GameState,export:(String)->Unit,openUr
    val json=runCatching { context.contentResolver.openInputStream(selected)?.bufferedReader()?.use { it.readText() } }.getOrNull()
    val importedId="imported_"+UUID.randomUUID().toString()
    if(json!=null && storage.importJson(importedId,json)) {
-    storage.load(importedId)?.let { loaded -> state=loaded;saveId=loaded.saveId;rememberActiveSave(saveId);tab=if(loaded.flags.any{it.key=="character_created"})"home" else "create";notice="Резервная копия успешно импортирована." }
+    storage.load(importedId)?.let { loaded -> state=loaded;saveId=loaded.saveId;context.getSharedPreferences("tower_save",0).edit().putString("last_slot",saveId).apply();tab=if(loaded.flags.any{it.key=="character_created"})"home" else "create";notice="Резервная копия успешно импортирована." }
    } else notice="Не удалось импортировать файл: формат или данные сохранения повреждены."
   }
  }
