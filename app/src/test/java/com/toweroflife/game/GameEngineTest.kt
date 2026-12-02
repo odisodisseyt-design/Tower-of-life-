@@ -184,4 +184,15 @@ class GameEngineTest {
   assertTrue(result.state.flags.any{it.key=="defeated_"+result.state.player.locationId})
  }
 
+ @Test fun levelUpHealingOccursOnlyWhenExperienceActuallyRaisesLevel() {
+  val s=fresh().copy(
+   player=fresh().player.copy(health=73,experience=95),
+   enemy=Enemy("fragile","Раненый противник",1,1,99,0,10,0)
+  )
+  val result=GameEngine.perform(s,GameAction.Attack("careful"))
+  assertEquals(2,result.state.player.level)
+  assertEquals(78,result.state.player.health)
+  assertEquals(105,result.state.player.maxHealth)
+ }
+
 }
