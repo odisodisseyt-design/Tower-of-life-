@@ -20,7 +20,7 @@ data class Location(val id:String,val name:String,val region:String,val descript
 data class Npc(val id:String,val name:String,val role:String,val locationId:String,val description:String,val greeting:String,val relation:Int=0,val schedule:Map<String,String> = emptyMap(),val factionId:String="independent")
 data class Faction(val id:String,val name:String,val description:String,val playerReputation:Int=0)
 data class Quest(val id:String,val title:String,val description:String,val giverId:String,val status:String="available",val objective:String,val rewardGold:Int,val rewardExp:Int)
-data class Enemy(val id:String,val name:String,val health:Int,val maxHealth:Int,val attack:Int,val defense:Int,val exp:Int,val gold:Int)
+data class Enemy(val id:String,val name:String,val health:Int,val maxHealth:Int,val attack:Int,val defense:Int,val exp:Int,val gold:Int,val lootItemId:String?=null,val remains:String="")
 data class JournalEntry(val id:String,val title:String,val text:String,val timestamp:Long)
 data class WorldFlag(val key:String,val value:String)
 data class GameState(
