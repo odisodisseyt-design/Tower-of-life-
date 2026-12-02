@@ -16,6 +16,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import kotlinx.coroutines.launch
 import com.google.gson.Gson
 import com.toweroflife.game.*
 import kotlinx.coroutines.Dispatchers
@@ -291,6 +293,43 @@ fun GameShell(storage:GameStorage,initial:GameState,export:(String)->Unit,openUr
      GameButton("ЭКСПОРТИРОВАТЬ СОХРАНЕНИЕ"){export(Gson().toJson(state))}
      GameButton("ИМПОРТИРОВАТЬ СОХРАНЕНИЕ"){importLauncher.launch(arrayOf("application/json","text/plain"))}
      Text("Сохранение хранится локально в SQLite. Экспорт создаёт резервную копию JSON.",color=Color(0xFF9EADBE),fontSize=12.sp)
+     Text("ПОВЕСТВОВАНИЕ С ИИ",color=Color(0xFFE2BD78),fontWeight=FontWeight.Bold)
+     Text("Необязательный сетевой рассказчик. Игровые правила, проверки и результаты всегда определяет движок. Без ключа игра работает как обычно.",color=Color(0xFF9EADBE),fontSize=12.sp)
+     GameCard {
+      GameField(aiEndpoint,{aiEndpoint=it},"OpenAI-compatible endpoint")
+      GameField(aiModel,{aiModel=it},"Название модели")
+      OutlinedTextField(value=aiKeyInput,onValueChange={aiKeyInput=it},label={Text("API-ключ (ввод скрыт)")},modifier=Modifier.fillMaxWidth().padding(vertical=3.dp),singleLine=true,visualTransformation=PasswordVisualTransformation())
+      Text(if(aiProvider.hasApiKey())"Ключ сохранён в Android Keystore (зашифрован)." else "API-ключ не сохранён.",color=Color(0xFF9EADBE),fontSize=11.sp)
+      GameButton("СОХРАНИТЬ НАСТРОЙКИ И КЛЮЧ",enabled=!aiBusy && aiEndpoint.isNotBlank() && aiModel.isNotBlank()) {
+       val endpoint=aiEndpoint.trim()
+       val valid=runCatching { val u=java.net.URI(endpoint);u.scheme=="https" || (u.scheme=="http" && (u.host=="10.0.2.2" || u.host=="localhost" || u.host=="127.0.0.1")) }.getOrDefault(false)
+       if(!valid) aiStatus="Нужен HTTPS endpoint. HTTP разрешён только для localhost/эмулятора."
+       else if(aiKeyInput.isNotBlank()) {
+        runCatching { aiProvider.saveApiKey(aiKeyInput.trim()); aiKeyInput="" }
+         .onSuccess { aiPrefs.edit().putString("endpoint",endpoint).putString("model",aiModel.trim()).apply();aiStatus="Настройки и ключ сохранены." }
+         .onFailure { aiStatus="Не удалось безопасно сохранить ключ." }
+       } else {
+        aiPrefs.edit().putString("endpoint",endpoint).putString("model",aiModel.trim()).apply()
+        aiStatus=if(aiProvider.hasApiKey())"Настройки сохранены." else "Настройки сохранены. Добавь API-ключ для проверки."
+       }
+      }
+      GameButton("ПРОВЕРИТЬ ПОДКЛЮЧЕНИЕ",enabled=!aiBusy && aiProvider.hasApiKey() && aiModel.isNotBlank()) {
+       val endpoint=aiEndpoint.trim()
+       val valid=runCatching { val u=java.net.URI(endpoint);u.scheme=="https" || (u.scheme=="http" && (u.host=="10.0.2.2" || u.host=="localhost" || u.host=="127.0.0.1")) }.getOrDefault(false)
+       if(!valid) aiStatus="Некорректный endpoint: используй HTTPS или localhost."
+       else {
+        aiBusy=true;aiStatus="Проверяем соединение…"
+        aiPrefs.edit().putString("endpoint",endpoint).putString("model",aiModel.trim()).apply()
+        coroutineScope.launch {
+         val result=withContext(Dispatchers.IO) { aiProvider.narrate(AiProviderSettings(endpoint,aiModel.trim()),state,"Проверка соединения. Ответь одной короткой фразой, не меняя игровой мир.") }
+         aiStatus=when(result){is AiNarrationResult.Success->"Соединение успешно. Ответ: "+result.text.take(180);is AiNarrationResult.Failure->result.reason}
+         aiBusy=false
+        }
+       }
+      }
+      GameButton("УДАЛИТЬ СОХРАНЁННЫЙ КЛЮЧ",enabled=!aiBusy && aiProvider.hasApiKey()) { aiProvider.clearApiKey();aiKeyInput="";aiStatus="Ключ удалён." }
+      Text(aiStatus,color=Color(0xFF9EADBE),fontSize=12.sp)
+     }
      Text("ОБНОВЛЕНИЯ ПРИЛОЖЕНИЯ",color=Color(0xFFE2BD78),fontWeight=FontWeight.Bold)
      GameButton(if(checking)"ПРОВЕРКА…" else "ПРОВЕРИТЬ GITHUB RELEASES",enabled=!checking){refresh++}
      Text("Установленная версия: "+installedVersion,color=Color(0xFF9EADBE),fontSize=12.sp)
