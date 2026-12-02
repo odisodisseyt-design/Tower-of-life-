@@ -530,10 +530,10 @@ fun GameShell(storage:GameStorage,initial:GameState,export:(String)->Unit,openUr
        if(!valid) aiStatus="Нужен HTTPS endpoint. HTTP разрешён только для localhost/эмулятора."
        else if(aiKeyInput.isNotBlank()) {
         runCatching { aiProvider.saveApiKey(aiKeyInput.trim()); aiKeyInput="" }
-         .onSuccess { aiPrefs.edit().putString("provider_id",aiProviderId).putString("provider_id",aiProviderId).putString("endpoint",endpoint).putString("model",aiModel.trim()).apply();aiStatus="Настройки и ключ сохранены." }
+         .onSuccess { aiPrefs.edit().putString("provider_id",aiProviderId).putString("endpoint",endpoint).putString("model",aiModel.trim()).apply();aiStatus="Настройки и ключ сохранены." }
          .onFailure { aiStatus="Не удалось безопасно сохранить ключ." }
        } else {
-        aiPrefs.edit().putString("endpoint",endpoint).putString("model",aiModel.trim()).apply()
+        aiPrefs.edit().putString("provider_id",aiProviderId).putString("endpoint",endpoint).putString("model",aiModel.trim()).apply()
         aiStatus=if(aiProvider.hasApiKey())"Настройки сохранены." else "Настройки сохранены. Добавь API-ключ для проверки."
        }
       }
@@ -543,7 +543,7 @@ fun GameShell(storage:GameStorage,initial:GameState,export:(String)->Unit,openUr
        if(!valid) aiStatus="Некорректный endpoint: используй HTTPS или localhost."
        else {
         aiBusy=true;aiStatus="Проверяем соединение…"
-        aiPrefs.edit().putString("endpoint",endpoint).putString("model",aiModel.trim()).apply()
+        aiPrefs.edit().putString("provider_id",aiProviderId).putString("endpoint",endpoint).putString("model",aiModel.trim()).apply()
         coroutineScope.launch {
          val result=withContext(Dispatchers.IO) { aiProvider.narrate(AiProviderSettings(endpoint,aiModel.trim()),state,"Проверка соединения. Ответь одной короткой фразой, не меняя игровой мир.") }
          aiStatus=when(result){is AiNarrationResult.Success->"Соединение успешно. Ответ: "+result.text.take(180);is AiNarrationResult.TurnSuccess->"Соединение успешно. Структурированный ответ мастера получен.";is AiNarrationResult.Failure->result.reason}
