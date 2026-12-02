@@ -84,4 +84,34 @@ class AiTurnValidatorTest {
         assertTrue(revive is AiProposalResult.Rejected)
     }
 
+    @Test fun questCannotCompleteWithoutWorldEvidence() {
+        val active = WorldSeed.quests.map { if (it.id == "threat") it.copy(status = "active") else it }
+        val state = GameState(
+            player = Player(locationId = "ravenholm_gate"),
+            quests = active
+        )
+        val result = AiTurnValidator.apply(state, AiTurnProposal(
+            questChanges = listOf(AiQuestDelta("threat", "completed"))
+        ))
+        assertTrue(result is AiProposalResult.Rejected)
+        assertEquals(12, state.player.gold)
+    }
+
+    @Test fun verifiedQuestCompletionAwardsGoldAndExperienceOnce() {
+        val active = WorldSeed.quests.map { if (it.id == "threat") it.copy(status = "active") else it }
+        val state = GameState(
+            player = Player(locationId = "ravenholm_gate"),
+            quests = active,
+            flags = listOf(WorldFlag("beast_defeated", "1"))
+        )
+        val result = AiTurnValidator.apply(state, AiTurnProposal(
+            questChanges = listOf(AiQuestDelta("threat", "completed"))
+        ))
+        assertTrue(result is AiProposalResult.Accepted)
+        val updated = (result as AiProposalResult.Accepted).state
+        assertEquals(27, updated.player.gold)
+        assertEquals(30, updated.player.experience)
+        assertEquals("completed", updated.quests.first { it.id == "threat" }.status)
+    }
+
 }
