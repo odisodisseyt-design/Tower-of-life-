@@ -1,0 +1,201 @@
+package com.toweroflife
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.google.gson.Gson
+import com.toweroflife.game.*
+
+@Composable
+fun GameShell(storage:GameStorage,initial:GameState,export:(String)->Unit) {
+ var state by remember { mutableStateOf(initial) }
+ var tab by remember { mutableStateOf(if(state.flags.any{it.key=="character_created"})"home" else "create") }
+ var notice by remember { mutableStateOf("Твой путь только начинается.") }
+ var name by remember { mutableStateOf(state.player.name.takeUnless{it=="Путник"}?:"") }
+ var gender by remember { mutableStateOf("Мужской") }
+ var age by remember { mutableStateOf("25") }
+ var appearance by remember { mutableStateOf("") }
+ var bio by remember { mutableStateOf("") }
+ var profession by remember { mutableStateOf("") }
+ var clazz by remember { mutableStateOf("Искатель") }
+ fun act(action:GameAction) {
+  val result=GameEngine.perform(state,action)
+  notice=result.message
+  if(result.success) { state=result.state;storage.save(state) }
+ }
+ Column(Modifier.fillMaxSize().background(Color(0xFF0B1018))) {
+  if(tab!="create") {
+   Column(Modifier.fillMaxWidth().background(Color(0xFF111B28)).padding(16.dp)) {
+    Text("TOWER OF LIFE",color=Color(0xFFE2BD78),fontWeight=FontWeight.Black,letterSpacing=2.sp)
+    Text("ЭЙДАР · ПЕРВЫЙ ЭТАЖ",color=Color(0xFF9EADBE),fontSize=10.sp)
+   }
+  }
+  Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp)) {
+   when(tab) {
+    "create" -> {
+     Text("ПЕРЕД ПОРОГОМ",color=Color(0xFFE2BD78),fontSize=11.sp,letterSpacing=2.sp)
+     Text("Одна жизнь.\nСто этажей.",color=Color(0xFFF0E8D8),fontSize=36.sp,lineHeight=40.sp,fontWeight=FontWeight.Black)
+     Text("Ты обычный человек. Башня — единственный шанс изменить свою жизнь.",color=Color(0xFF9EADBE))
+     GameCard {
+      GameField(name,{name=it},"Имя")
+      GameField(age,{age=it},"Возраст")
+      Text("Пол",color=Color(0xFF9EADBE),fontSize=11.sp)
+      Row { listOf("Мужской","Женский").forEach { Choice(it,gender==it){gender=it} } }
+      GameField(appearance,{appearance=it},"Внешность",2)
+      GameField(bio,{bio=it},"Биография",3)
+      GameField(profession,{profession=it},"Профессия и опыт",2)
+      Text("Начальный класс",color=Color(0xFFE2BD78),fontWeight=FontWeight.Bold)
+      listOf("Искатель","Боец","Следопыт","Ремесленник","Ученик рун","Целитель").chunked(2).forEach { row->Row { row.forEach { Choice(it,clazz==it){clazz=it} } } }
+      Spacer(Modifier.height(12.dp))
+      GameButton("ПЕРЕСТУПИТЬ ПОРОГ",enabled=name.isNotBlank()&&(age.toIntOrNull()?:0) in 16..90) {
+       state=GameState(player=Player(name=name.trim(),gender=gender,age=age.toIntOrNull()?:25,appearance=appearance,biography=bio,profession=profession,className=clazz),inventory=WorldSeed.starterItems,flags=listOf(WorldFlag("character_created","1")),journal=listOf(JournalEntry("start","Система активирована","Ты переступаешь порог Башни и оказываешься на первом этаже — в мире Эйдар. Впереди видны стены Равенхольма. Слева темнеет лес. На дороге — следы свежей повозки.",System.currentTimeMillis())))
+       storage.save(state);notice="Система активирована.";tab="home"
+      }
+     }
+     Text("Никакого предварительного испытания. Старт сразу на Эйдаре.",color=Color(0xFF9EADBE),fontSize=12.sp)
+    }
+    "home" -> {
+     val p=state.player
+     val loc=state.locations.firstOrNull{it.id==p.locationId}
+     Text("ПЕРВЫЙ ЭТАЖ · ЭЙДАР",color=Color(0xFFE2BD78),fontSize=10.sp,letterSpacing=2.sp)
+     Text(loc?.name?:"",color=Color(0xFFF0E8D8),fontSize=30.sp,fontWeight=FontWeight.Bold)
+     Text(loc?.region?:"",color=Color(0xFF9EADBE))
+     GameCard {
+      Text(loc?.description?:"",color=Color(0xFFF0E8D8),fontSize=14.sp)
+      Text("День первый · "+String.format("%02d:%02d",(state.worldMinutes/60)%24,state.worldMinutes%60),color=Color(0xFF9EADBE),fontSize=11.sp)
+     }
+     Row { Stat("УРОВЕНЬ",p.level.toString());Stat("ЗДОРОВЬЕ",p.health.toString()+"/"+p.maxHealth);Stat("МОНЕТЫ",p.gold.toString()) }
+     GameCard {
+      Text("СОСТОЯНИЕ",color=Color(0xFFE2BD78),fontWeight=FontWeight.Bold)
+      Need("Голод",p.hunger);Need("Жажда",p.thirst);Need("Усталость",p.fatigue)
+      Text(p.name+" · "+p.className,color=Color(0xFF9EADBE),fontSize=12.sp)
+     }
+     GameCard { Text("ПОСЛЕДНЕЕ СОБЫТИЕ",color=Color(0xFFE2BD78),fontWeight=FontWeight.Bold);Text(notice,color=Color(0xFFF0E8D8),fontSize=14.sp) }
+     if(state.enemy!=null) {
+      GameCard {
+       Text("ОПАСНОСТЬ: "+state.enemy.name,color=Color(0xFFE58E79),fontWeight=FontWeight.Bold)
+       Text("Здоровье: "+state.enemy.health+"/"+state.enemy.maxHealth,color=Color(0xFF9EADBE))
+       GameButton("АТАКОВАТЬ"){act(GameAction.Attack())}
+       GameButton("СИЛЬНЫЙ УДАР"){act(GameAction.Attack("heavy"))}
+       GameButton("ОТСТУПИТЬ"){act(GameAction.Flee)}
+      }
+     } else {
+      Text("ДОСТУПНЫЕ ПУТИ",color=Color(0xFFE2BD78),fontWeight=FontWeight.Bold)
+      loc?.exits.orEmpty().forEach { id->val dest=state.locations.firstOrNull{it.id==id}?:return@forEach;GameActionRow(dest.name,dest.description){act(GameAction.Move(id))} }
+      if(p.locationId=="forest_edge"&&!state.flags.any{it.key=="herbs"})GameActionRow("Собрать лунную мяту","Три пучка лекарственной травы"){act(GameAction.Pickup("moon_mint"))}
+      if(state.flags.any{it.key=="beast_defeated"}&&!state.flags.any{it.key=="claw"})GameActionRow("Осмотреть останки","Забрать осколок когтя"){act(GameAction.Pickup("claw_fragment"))}
+      if(loc?.safe==true)GameButton("ОТДОХНУТЬ"){act(GameAction.Rest)}
+     }
+     if(state.gameOver)GameCard{Text("ИСТОРИЯ ОКОНЧЕНА",color=Color(0xFFE58E79),fontWeight=FontWeight.Black);Text("Смерть окончательна. Сохранение не удалено.",color=Color(0xFF9EADBE))}
+    }
+    "map" -> {
+     Text("КАРТА ЭЙДАРА",color=Color(0xFFE2BD78),fontSize=11.sp,letterSpacing=2.sp)
+     Text("Известные места",color=Color(0xFFF0E8D8),fontSize=28.sp,fontWeight=FontWeight.Bold)
+     val loc=state.locations.firstOrNull{it.id==state.player.locationId}
+     GameCard{Text("ТЫ ЗДЕСЬ: "+(loc?.name?:""),color=Color(0xFFE2BD78),fontWeight=FontWeight.Bold)}
+     Text("ДОСТУПНЫЕ ПУТИ",color=Color(0xFFE2BD78),fontWeight=FontWeight.Bold)
+     if(state.enemy==null)loc?.exits.orEmpty().forEach{id->val l=state.locations.firstOrNull{it.id==id}?:return@forEach;GameActionRow(l.name,l.description+" Опасность "+l.danger+"/5"){act(GameAction.Move(id))}}
+     Text("ОТКРЫТЫЕ ЛОКАЦИИ",color=Color(0xFFE2BD78),fontWeight=FontWeight.Bold)
+     state.discovered.forEach{id->state.locations.firstOrNull{it.id==id}?.let{Text("• "+it.name+" — "+it.region,color=Color(0xFF9EADBE))}}
+     Text("В Эйдаре пять материков: Астерион, Ноктар, Кхар-Дум, Сарра и Вейр.",color=Color(0xFF9EADBE))
+    }
+    "town" -> {
+     Text("ЖИТЕЛИ И ЗАДАНИЯ",color=Color(0xFFE2BD78),fontSize=11.sp,letterSpacing=2.sp)
+     state.npcs.filter{it.locationId==state.player.locationId}.forEach{npc->GameActionRow(npc.name+" · "+npc.role,npc.description){act(GameAction.Talk(npc.id))}}
+     state.quests.forEach{q->
+      GameCard {
+       Text(q.title,color=Color(0xFFF0E8D8),fontWeight=FontWeight.Bold)
+       Text(q.description,color=Color(0xFF9EADBE),fontSize=12.sp)
+       Text("Статус: "+when(q.status){"active"->"В работе";"completed"->"Завершено";else->"Доступно"},color=Color(0xFFE2BD78),fontSize=11.sp)
+       val giver=state.npcs.firstOrNull{it.id==q.giverId}
+       if(q.status=="available"&&giver?.locationId==state.player.locationId)GameButton("ВЗЯТЬ ЗАДАНИЕ"){act(GameAction.AcceptQuest(q.id))}
+       if(q.status=="active")GameButton("СДАТЬ ЗАДАНИЕ"){act(GameAction.CompleteQuest(q.id))}
+      }
+     }
+    }
+    "character" -> {
+     val p=state.player
+     Text(p.name,color=Color(0xFFF0E8D8),fontSize=30.sp,fontWeight=FontWeight.Bold)
+     Text(p.gender+" · "+p.age+" лет · "+p.className,color=Color(0xFFE2BD78))
+     GameCard {
+      if(p.appearance.isNotBlank())Text("Внешность: "+p.appearance,color=Color(0xFFF0E8D8))
+      if(p.profession.isNotBlank())Text("Профессия: "+p.profession,color=Color(0xFFF0E8D8))
+      if(p.biography.isNotBlank())Text(p.biography,color=Color(0xFF9EADBE))
+     }
+     GameCard {
+      Text("ХАРАКТЕРИСТИКИ",color=Color(0xFFE2BD78),fontWeight=FontWeight.Bold)
+      listOf("Сила" to p.stats.strength,"Ловкость" to p.stats.agility,"Выносливость" to p.stats.vitality,"Интеллект" to p.stats.intelligence,"Восприятие" to p.stats.perception,"Воля" to p.stats.willpower).forEach{(n,v)->Text(n+": "+v,color=Color(0xFFF0E8D8))}
+      Text("Свободные очки: "+p.unspentPoints,color=Color(0xFFE2BD78))
+      if(p.unspentPoints>0)listOf("strength" to "Сила","agility" to "Ловкость","vitality" to "Выносливость","intelligence" to "Интеллект","perception" to "Восприятие","willpower" to "Воля").forEach{(id,n)->TextButton(onClick={act(GameAction.Allocate(id))}){Text("+1 "+n,color=Color(0xFFE2BD78))}}
+      Text("Опыт: "+p.experience+" / "+(p.level*100),color=Color(0xFF9EADBE))
+     }
+    }
+    "inventory" -> {
+     val w=state.inventory.sumOf{it.weight*it.quantity};val v=state.inventory.sumOf{it.volume*it.quantity}
+     Text("ИНВЕНТАРЬ",color=Color(0xFFE2BD78),fontSize=11.sp,letterSpacing=2.sp)
+     GameCard{Text("Вес "+String.format("%.1f",w)+" / 18 кг · Объём "+String.format("%.1f",v)+" / 22 л",color=Color(0xFFF0E8D8));Text("Монеты: "+state.player.gold,color=Color(0xFFE2BD78))}
+     state.inventory.forEach{item->
+      GameCard {
+       Text(item.name+" ×"+item.quantity,color=Color(0xFFF0E8D8),fontWeight=FontWeight.Bold)
+       Text(item.description,color=Color(0xFF9EADBE),fontSize=12.sp)
+       if(item.equipped)Text("ЭКИПИРОВАНО",color=Color(0xFF8DAE91),fontSize=10.sp)
+       if(item.category=="weapon"||item.category=="armor")GameButton("ЭКИПИРОВАТЬ"){act(GameAction.Equip(item.id))}
+       if(item.edible)GameButton("ИСПОЛЬЗОВАТЬ"){act(GameAction.Use(item.id))}
+       if(state.player.locationId=="market_square")GameButton("ПРОДАТЬ"){act(GameAction.Sell(item.id))}
+      }
+     }
+     if(state.player.locationId=="market_square") {
+      Text("ТОВАРЫ НА РЫНКЕ",color=Color(0xFFE2BD78),fontWeight=FontWeight.Bold)
+      WorldSeed.starterItems.filter{it.id=="bread"||it.id=="water"}.forEach{item->GameActionRow(item.name,item.value.toString()+" монеты"){act(GameAction.Buy(item.id))}}
+     }
+    }
+    "journal" -> {
+     Text("ЖУРНАЛ",color=Color(0xFFE2BD78),fontSize=11.sp,letterSpacing=2.sp)
+     state.journal.asReversed().forEach{e->GameCard{Text(e.title,color=Color(0xFFE2BD78),fontWeight=FontWeight.Bold);Text(e.text,color=Color(0xFFF0E8D8),fontSize=13.sp)}}
+    }
+    "settings" -> {
+     Text("СОХРАНЕНИЯ",color=Color(0xFFE2BD78),fontWeight=FontWeight.Bold)
+     Text("Автосохранение после каждого действия. Слотов: "+storage.slots().size,color=Color(0xFF9EADBE))
+     GameButton("ЭКСПОРТИРОВАТЬ СОХРАНЕНИЕ"){export(Gson().toJson(state))}
+     GameButton("ОТКРЫТЬ GITHUB RELEASES"){tab="releases"}
+     Text("Сохранение хранится локально в SQLite. Удаление приложения может удалить локальные данные.",color=Color(0xFF9EADBE),fontSize=12.sp)
+    }
+    "releases" -> {
+     Text("РЕЛИЗЫ ПРИЛОЖЕНИЯ",color=Color(0xFFE2BD78),fontWeight=FontWeight.Bold)
+     Text("Список релизов можно проверить в настройках обновлений приложения.",color=Color(0xFF9EADBE))
+    }
+   }
+  }
+  if(tab!="create") NavigationBar(containerColor=Color(0xFF111B28)) {
+   listOf("home" to "Дом","map" to "Карта","town" to "Люди","character" to "Герой","inventory" to "Вещи","journal" to "Журнал","settings" to "Ещё").forEach{(id,label)->NavigationBarItem(selected=tab==id,onClick={tab=id},icon={Text(when(id){"home"->"⌂";"map"->"⌖";"town"->"♙";"character"->"◈";"inventory"->"◇";"journal"->"≡";else->"⚙"})},label={Text(label,fontSize=9.sp)},colors=NavigationBarItemDefaults.colors(selectedIconColor=Color(0xFFE2BD78),selectedTextColor=Color(0xFFE2BD78),indicatorColor=Color(0xFF213247),unselectedIconColor=Color(0xFF9EADBE),unselectedTextColor=Color(0xFF9EADBE)))}
+  }
+ }
+}
+
+@Composable private fun GameCard(content:@Composable ColumnScope.()->Unit) {
+ Card(colors=CardDefaults.cardColors(containerColor=Color(0xFF182536)),shape=RoundedCornerShape(15.dp),modifier=Modifier.fillMaxWidth().padding(vertical=5.dp)) { Column(Modifier.padding(14.dp),content=content) }
+}
+@Composable private fun GameField(value:String,onChange:(String)->Unit,label:String,lines:Int=1) {
+ OutlinedTextField(value=value,onValueChange=onChange,label={Text(label)},modifier=Modifier.fillMaxWidth().padding(vertical=3.dp),minLines=lines,singleLine=lines==1)
+}
+@Composable private fun Choice(text:String,selected:Boolean,onClick:()->Unit) {
+ FilterChip(selected=selected,onClick=onClick,label={Text(text,fontSize=11.sp)},colors=FilterChipDefaults.filterChipColors(selectedContainerColor=Color(0xFF3B3428),selectedLabelColor=Color(0xFFE2BD78)))
+}
+@Composable private fun GameButton(text:String,enabled:Boolean=true,onClick:()->Unit) {
+ Button(onClick=onClick,enabled=enabled,modifier=Modifier.fillMaxWidth().padding(vertical=3.dp),colors=ButtonDefaults.buttonColors(containerColor=Color(0xFFE2BD78),contentColor=Color(0xFF0B1018))) { Text(text,fontSize=11.sp,fontWeight=FontWeight.Bold) }
+}
+@Composable private fun GameActionRow(title:String,subtitle:String,onClick:()->Unit) {
+ Column(Modifier.fillMaxWidth().padding(vertical=4.dp).background(Color(0xFF182536),RoundedCornerShape(12.dp)).clickable{onClick()}.padding(13.dp)) { Text(title,color=Color(0xFFF0E8D8),fontWeight=FontWeight.Bold);Text(subtitle,color=Color(0xFF9EADBE),fontSize=11.sp) }
+}
+@Composable private fun Stat(label:String,value:String) { Column(Modifier.weight(1f).padding(4.dp).background(Color(0xFF182536),RoundedCornerShape(10.dp)).padding(10.dp)){Text(label,color=Color(0xFF9EADBE),fontSize=8.sp);Text(value,color=Color(0xFFF0E8D8),fontWeight=FontWeight.Bold,fontSize=13.sp)} }
+@Composable private fun Need(label:String,value:Int) { Text(label+" · "+value+"%",color=Color(0xFF9EADBE),fontSize=11.sp);LinearProgressIndicator(progress={value/100f},modifier=Modifier.fillMaxWidth().height(5.dp),color=if(value>75)Color(0xFFE58E79)else Color(0xFFE2BD78),trackColor=Color(0xFF213247)) }
