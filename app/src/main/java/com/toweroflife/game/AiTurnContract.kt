@@ -211,7 +211,7 @@ object AiTurnValidator {
                     "herbs" -> flags.any { it.key == "herbs" && it.value == "1" }
                     else -> false
                 }
-                if (giver?.locationId != player.locationId || giver.status == "dead" || !ready)
+                if (giver == null || giver.locationId != player.locationId || giver.status == "dead" || !ready)
                     return AiProposalResult.Rejected("Условия завершения задания не подтверждены.")
                 questRewardGold += old.rewardGold
                 questRewardExperience += old.rewardExp
