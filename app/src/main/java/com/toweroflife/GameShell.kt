@@ -96,30 +96,10 @@ fun GameShell(storage:GameStorage,initial:GameState,export:(String)->Unit,openUr
   if(result.success) { state=result.state;storage.save(state,state.player.name);rememberActiveSave(state.saveId) }
  }
  fun sendCommand() {
-  val q=command.trim().lowercase()
-  if(q.isBlank()) return
-  val loc=state.locations.firstOrNull{it.id==state.player.locationId}
-  val destination=loc?.exits.orEmpty().mapNotNull{id->state.locations.firstOrNull{it.id==id}}.firstOrNull{dest->
-   val n=dest.name.lowercase()
-   q.contains(n)||q.contains(n.substringBefore(" "))||q.contains(n.replace("старые ",""))
-  }
-  when {
-   state.gameOver -> notice="Эта история завершена."
-   q.contains("атак")||q.contains("удар")||q.contains("напад") -> if(state.enemy!=null)act(GameAction.Attack(if(q.contains("сильн"))"heavy" else "normal")) else notice="Сейчас рядом нет противника."
-   q.contains("отступ")||q.contains("сбежать")||q.contains("бежать") -> if(state.enemy!=null)act(GameAction.Flee) else notice="Отступать сейчас не от кого."
-   q.contains("отдох")||q.contains("поспать")||q=="спать" -> act(GameAction.Rest)
-   q.contains("подожд")||q.contains("ждать") -> act(GameAction.Wait)
-   q.contains("собрать")||q.contains("подобрать") -> if(state.player.locationId=="forest_edge")act(GameAction.Pickup("moon_mint")) else notice="Здесь пока нечего собирать."
-   q.contains("останки")||q.contains("добыть") -> act(GameAction.Pickup("loot"))
-   q.contains("осмотреться")||q.contains("что вокруг") -> notice=loc?.description?:"Осмотреться не удалось."
-   destination!=null && (q.contains("иди")||q.contains("пойду")||q.contains("путь")||q.contains("направ")||q.contains("перей")) -> act(GameAction.Move(destination.id))
-   q.contains("поговор")||q.contains("говор")||q.contains("спрос") -> {
-    val npc=state.npcs.firstOrNull{it.locationId==state.player.locationId && (q.contains(it.name.lowercase())||q.contains(it.role.lowercase()))}
-    if(npc!=null)act(GameAction.Talk(npc.id)) else notice="Назови имя собеседника или его занятие."
-   }
-   else -> notice="Пока не удалось понять действие. Попробуй: «осмотреться», «пойти к воротам», «поговорить с Мареком», «отдохнуть» или «атаковать»."
-  }
+  val parsed=GameCommandParser.parse(command,state)
   command=""
+  if(parsed.action!=null) act(parsed.action)
+  else if(parsed.response!=null) notice=parsed.response
  }
  Column(Modifier.fillMaxSize().background(Color(0xFF0B1018))) {
   if(tab!="create") {
@@ -169,7 +149,19 @@ fun GameShell(storage:GameStorage,initial:GameState,export:(String)->Unit,openUr
       Text(p.name+" · "+p.className,color=Color(0xFF9EADBE),fontSize=12.sp)
       Text("Самочувствие: "+when { !p.alive -> "погиб"; p.hunger>=90||p.thirst>=90||p.fatigue>=95 -> "истощение"; p.fatigue>=70 -> "сильная усталость"; p.hunger>=70||p.thirst>=70 -> "нуждается в припасах"; else -> "стабильное" },color=Color(0xFFB7C7D8),fontSize=12.sp)
      }
-     GameCard { Text("ХРОНИКА",color=Color(0xFFE2BD78),fontWeight=FontWeight.Bold);Text(notice,color=Color(0xFFF0E8D8),fontSize=15.sp,lineHeight=23.sp) }
+     Column(Modifier.fillMaxWidth().padding(top=10.dp,bottom=6.dp)) {
+      Text("ПРОИСХОДЯЩЕЕ",color=Color(0xFFE2BD78),fontSize=10.sp,letterSpacing=2.sp,fontWeight=FontWeight.Bold)
+      if(state.journal.isEmpty()) Text(notice,color=Color(0xFFF0E8D8),fontSize=16.sp,lineHeight=25.sp,modifier=Modifier.padding(vertical=12.dp))
+      else state.journal.takeLast(4).forEach { entry ->
+       Column(Modifier.fillMaxWidth().padding(vertical=9.dp)) {
+        Text(entry.title.uppercase(),color=Color(0xFFE2BD78),fontSize=9.sp,letterSpacing=1.2.sp,fontWeight=FontWeight.Bold)
+        Text(entry.text,color=Color(0xFFE7E0D3),fontSize=15.sp,lineHeight=24.sp,modifier=Modifier.padding(top=4.dp))
+       }
+       HorizontalDivider(color=Color(0xFF29394B))
+      }
+      if(notice.isNotBlank() && state.journal.lastOrNull()?.text!=notice)
+       Text(notice,color=Color(0xFF9EADBE),fontSize=12.sp,modifier=Modifier.padding(top=6.dp))
+     }
      val currentEnemy=state.enemy
      if(currentEnemy!=null) {
       GameCard {
@@ -254,8 +246,17 @@ fun GameShell(storage:GameStorage,initial:GameState,export:(String)->Unit,openUr
      }
     }
     "journal" -> {
-     Text("ЖУРНАЛ",color=Color(0xFFE2BD78),fontSize=11.sp,letterSpacing=2.sp)
-     state.journal.asReversed().forEach{e->GameCard{Text(e.title,color=Color(0xFFE2BD78),fontWeight=FontWeight.Bold);Text(e.text,color=Color(0xFFF0E8D8),fontSize=13.sp)}}
+     Text("ХРОНИКА ПУТИ",color=Color(0xFFE2BD78),fontSize=11.sp,letterSpacing=2.sp)
+     Text("События сохраняются вместе с твоей историей.",color=Color(0xFF9EADBE),fontSize=13.sp,modifier=Modifier.padding(bottom=12.dp))
+     if(state.journal.isEmpty()) Text("Здесь пока тихо. Первые записи появятся после действий в мире.",color=Color(0xFFE7E0D3),fontSize=15.sp)
+     state.journal.asReversed().forEach { e ->
+      Column(Modifier.fillMaxWidth().padding(vertical=10.dp)) {
+       Text(java.text.SimpleDateFormat("dd MMM · HH:mm",java.util.Locale.getDefault()).format(java.util.Date(e.timestamp)),color=Color(0xFF78899D),fontSize=10.sp)
+       Text(e.title,color=Color(0xFFE2BD78),fontWeight=FontWeight.Bold,modifier=Modifier.padding(top=3.dp))
+       Text(e.text,color=Color(0xFFE7E0D3),fontSize=14.sp,lineHeight=22.sp,modifier=Modifier.padding(top=4.dp))
+      }
+      HorizontalDivider(color=Color(0xFF29394B))
+     }
     }
     "settings" -> {
      Text("СОХРАНЕНИЯ",color=Color(0xFFE2BD78),fontWeight=FontWeight.Bold)
