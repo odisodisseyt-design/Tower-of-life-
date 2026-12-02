@@ -1,0 +1,61 @@
+package com.toweroflife.game
+
+import org.junit.Assert.*
+import org.junit.Test
+
+class AiTurnValidatorTest {
+    @Test fun appliesReachableMoveAndNarrativeTogether() {
+        val result = AiTurnValidator.apply(
+            GameState(),
+            AiTurnProposal(narrative = "Ты подходишь к воротам.", locationId = "ravenholm_gate")
+        )
+        assertTrue(result is AiProposalResult.Accepted)
+        val state = (result as AiProposalResult.Accepted).state
+        assertEquals("ravenholm_gate", state.player.locationId)
+        assertEquals("Ты подходишь к воротам.", state.journal.last().text)
+        assertTrue("ravenholm_gate" in state.discovered)
+    }
+
+    @Test fun rejectsUnreachableMoveWithoutPartialMutation() {
+        val original = GameState()
+        val result = AiTurnValidator.apply(
+            original,
+            AiTurnProposal(narrative = "Подмена.", locationId = "deep_forest", goldDelta = 10)
+        )
+        assertTrue(result is AiProposalResult.Rejected)
+        assertEquals(original.player.gold, (result as AiProposalResult.Rejected).let { original.player.gold })
+        assertEquals("road_ravenholm", original.player.locationId)
+    }
+
+    @Test fun rejectsUnknownItemAndDoesNotGrantGold() {
+        val original = GameState()
+        val result = AiTurnValidator.apply(
+            original,
+            AiTurnProposal(goldDelta = 100, inventory = listOf(AiInventoryDelta("invented_artifact", 1)))
+        )
+        assertTrue(result is AiProposalResult.Rejected)
+        assertEquals(12, original.player.gold)
+        assertTrue(original.inventory.isEmpty())
+    }
+
+    @Test fun acceptsKnownItemWithinCapacity() {
+        val result = AiTurnValidator.apply(
+            GameState(),
+            AiTurnProposal(inventory = listOf(AiInventoryDelta("bread", 1)), goldDelta = -2)
+        )
+        assertTrue(result is AiProposalResult.Accepted)
+        val state = (result as AiProposalResult.Accepted).state
+        assertEquals(10, state.player.gold)
+        assertEquals(1, state.inventory.single { it.id == "bread" }.quantity)
+    }
+
+    @Test fun rejectsInvalidQuestTransition() {
+        val original = GameState()
+        val result = AiTurnValidator.apply(
+            original,
+            AiTurnProposal(questChanges = listOf(AiQuestDelta("cart", "completed")))
+        )
+        assertTrue(result is AiProposalResult.Rejected)
+        assertEquals("available", original.quests.first { it.id == "cart" }.status)
+    }
+}
