@@ -53,7 +53,7 @@ fun GameShell(storage:GameStorage,initial:GameState,export:(String)->Unit,openUr
  var aiProviderId by remember { mutableStateOf(savedProviderId) }
  var aiEndpoint by remember { mutableStateOf(aiPrefs.getString("endpoint",savedProvider.endpoint) ?: savedProvider.endpoint) }
  // Never use OpenAI's model as the fallback for a different provider.
- var aiModel by remember { mutableStateOf(aiPrefs.getString("model",savedProvider.suggestedModel) ?: savedProvider.suggestedModel) }
+ var aiModel by remember { mutableStateOf(AiProviderCatalog.modelFor(savedProviderId,aiPrefs.getString("model",null))) }
  var aiKeyInput by remember { mutableStateOf("") }
  var providerMenuExpanded by remember { mutableStateOf(false) }
  var aiDetectionStatus by remember { mutableStateOf("Вставь ключ: приложение определит провайдера, если формат ключа это позволяет.") }
