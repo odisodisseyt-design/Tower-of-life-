@@ -26,4 +26,12 @@ class AiProviderCatalogTest {
         }
         assertEquals("custom", AiProviderCatalog.byId("missing").id)
     }
+    @Test fun modelFallbackAlwaysMatchesSelectedProvider() {
+        assertEquals("deepseek-chat", AiProviderCatalog.modelFor("deepseek", null))
+        assertEquals("meta-llama/Llama-3.3-70B-Instruct-Turbo", AiProviderCatalog.modelFor("together", ""))
+        assertEquals("openai/gpt-4.1-mini", AiProviderCatalog.modelFor("openrouter", null))
+        assertEquals("my-custom-model", AiProviderCatalog.modelFor("custom", "my-custom-model"))
+        assertEquals("", AiProviderCatalog.modelFor("custom", null))
+    }
+
 }
