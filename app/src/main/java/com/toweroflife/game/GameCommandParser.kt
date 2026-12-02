@@ -37,7 +37,7 @@ object GameCommandParser {
                 matchesPhrase(q, it.name) || q.contains(it.id.lowercase())
             }
         return when {
-            q.contains("атак") || q.contains("удар") || q.contains("напад") ->
+            q.contains("атак") || q.contains("удар") || q.contains("напад") || q.contains("бью") || q.contains("рублю") || q.contains("колю") || q.contains("пинаю") ->
                 if (state.enemy != null) ParsedCommand(GameAction.Attack(
                     when { q.contains("сильн") || q.contains("тяж") -> "heavy"; q.contains("быстр") -> "quick"; else -> "careful" }
                 )) else ParsedCommand(response = "Сейчас рядом нет противника.")
