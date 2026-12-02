@@ -4,10 +4,20 @@ data class Stats(
     val strength: Int = 5, val agility: Int = 5, val vitality: Int = 5,
     val intelligence: Int = 5, val perception: Int = 5, val willpower: Int = 5
 )
+data class SkillProgress(val id:String,val name:String,val uses:Int=0,val experience:Int=0,val rank:Int=1)
+data class BodyPartState(val id:String,val name:String,val condition:Int=100,val pain:Int=0,val bleeding:Int=0,val fracture:Int=0,val infection:Int=0)
+data class BodyInjury(val id:String,val partId:String,val kind:String,val severity:Int,val description:String,val bleedingPerHour:Int=0,val treated:Boolean=false)
+data class BodyState(
+    val parts:List<BodyPartState> = listOf(
+        BodyPartState("head","Голова"),BodyPartState("torso","Торс"),BodyPartState("left_arm","Левая рука"),
+        BodyPartState("right_arm","Правая рука"),BodyPartState("left_leg","Левая нога"),BodyPartState("right_leg","Правая нога")
+    ), val injuries:List<BodyInjury> = emptyList()
+)
 data class Player(
     val id:String="player", val name:String="Путник", val gender:String="Не выбран", val age:Int=25,
     val appearance:String="", val biography:String="", val profession:String="", val className:String="Искатель",
     val level:Int=1, val experience:Int=0, val unspentPoints:Int=0, val stats:Stats=Stats(),
+    val skills:List<SkillProgress> = emptyList(), val body:BodyState = BodyState(),
     val locationId:String="road_ravenholm", val health:Int=100, val maxHealth:Int=100,
     val hunger:Int=0, val thirst:Int=0, val fatigue:Int=0, val gold:Int=12, val alive:Boolean=true
 )
