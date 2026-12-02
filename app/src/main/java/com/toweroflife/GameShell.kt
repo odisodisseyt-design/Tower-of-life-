@@ -74,7 +74,7 @@ fun GameShell(storage:GameStorage,initial:GameState,export:(String)->Unit) {
       Text(loc?.description?:"",color=Color(0xFFF0E8D8),fontSize=14.sp)
       Text("День первый · "+String.format("%02d:%02d",(state.worldMinutes/60)%24,state.worldMinutes%60),color=Color(0xFF9EADBE),fontSize=11.sp)
      }
-     Row { Stat("УРОВЕНЬ",p.level.toString());Stat("ЗДОРОВЬЕ",p.health.toString()+"/"+p.maxHealth);Stat("МОНЕТЫ",p.gold.toString()) }
+     Row { Stat("УРОВЕНЬ",p.level.toString(),Modifier.weight(1f));Stat("ЗДОРОВЬЕ",p.health.toString()+"/"+p.maxHealth,Modifier.weight(1f));Stat("МОНЕТЫ",p.gold.toString(),Modifier.weight(1f)) }
      GameCard {
       Text("СОСТОЯНИЕ",color=Color(0xFFE2BD78),fontWeight=FontWeight.Bold)
       Need("Голод",p.hunger);Need("Жажда",p.thirst);Need("Усталость",p.fatigue)
@@ -197,5 +197,5 @@ fun GameShell(storage:GameStorage,initial:GameState,export:(String)->Unit) {
 @Composable private fun GameActionRow(title:String,subtitle:String,onClick:()->Unit) {
  Column(Modifier.fillMaxWidth().padding(vertical=4.dp).background(Color(0xFF182536),RoundedCornerShape(12.dp)).clickable{onClick()}.padding(13.dp)) { Text(title,color=Color(0xFFF0E8D8),fontWeight=FontWeight.Bold);Text(subtitle,color=Color(0xFF9EADBE),fontSize=11.sp) }
 }
-@Composable private fun Stat(label:String,value:String) { Column(Modifier.weight(1f).padding(4.dp).background(Color(0xFF182536),RoundedCornerShape(10.dp)).padding(10.dp)){Text(label,color=Color(0xFF9EADBE),fontSize=8.sp);Text(value,color=Color(0xFFF0E8D8),fontWeight=FontWeight.Bold,fontSize=13.sp)} }
+@Composable private fun Stat(label:String,value:String,modifier:Modifier=Modifier) { Column(modifier.padding(4.dp).background(Color(0xFF182536),RoundedCornerShape(10.dp)).padding(10.dp)){Text(label,color=Color(0xFF9EADBE),fontSize=8.sp);Text(value,color=Color(0xFFF0E8D8),fontWeight=FontWeight.Bold,fontSize=13.sp)} }
 @Composable private fun Need(label:String,value:Int) { Text(label+" · "+value+"%",color=Color(0xFF9EADBE),fontSize=11.sp);LinearProgressIndicator(progress={value/100f},modifier=Modifier.fillMaxWidth().height(5.dp),color=if(value>75)Color(0xFFE58E79)else Color(0xFFE2BD78),trackColor=Color(0xFF213247)) }
