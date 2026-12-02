@@ -37,6 +37,14 @@ object AiProviderCatalog {
     fun modelFor(providerId: String, savedModel: String?): String =
         savedModel?.takeIf { it.isNotBlank() } ?: byId(providerId).suggestedModel
 
+    /** Keep an explicitly edited model when key-prefix detection changes the provider. */
+    fun modelAfterKeyDetection(previousProviderId: String, selectedModel: String, detectedProviderId: String): String =
+        if (selectedModel.isBlank() || selectedModel == byId(previousProviderId).suggestedModel) {
+            byId(detectedProviderId).suggestedModel
+        } else {
+            selectedModel
+        }
+
     /** Returns null when the key format does not uniquely identify a provider. */
     fun detect(key: String): AiProviderPreset? {
         val normalized = key.trim()
