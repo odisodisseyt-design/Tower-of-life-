@@ -67,7 +67,7 @@ class GameEngineTest {
   val healed=GameEngine.perform(crafted.state,GameAction.Use("bandage"))
   assertEquals(75,healed.state.player.health)
  }
- @Test fun statPointsCannotBeSpentWhenEmpty() {
+ @Test fun needsAdvanceGraduallyWithTime() {\n  val next=GameEngine.perform(fresh(),GameAction.Wait).state.player\n  assertEquals(1,next.hunger)\n  assertEquals(1,next.thirst)\n  assertEquals(1,next.fatigue)\n }\n @Test fun herbsQuestProgressSurvivesCrafting() {\n  val s=GameState(player=Player(locationId="apothecary"),flags=listOf(WorldFlag("herbs","1")),inventory=listOf(Item("moon_mint","Лунная мята","Трава","material",quantity=2)),quests=WorldSeed.quests.map{if(it.id=="herbs")it.copy(status="active")else it})\n  val completed=GameEngine.perform(s,GameAction.CompleteQuest("herbs"))\n  assertTrue(completed.success)\n  assertEquals("completed",completed.state.quests.first{it.id=="herbs"}.status)\n }\n @Test fun statPointsCannotBeSpentWhenEmpty() {
   val r=GameEngine.perform(fresh(),GameAction.Allocate("strength"))
   assertFalse(r.success)
   val earned=fresh().copy(player=fresh().player.copy(unspentPoints=1))
