@@ -26,6 +26,12 @@ class AiProviderCatalogTest {
         }
         assertEquals("custom", AiProviderCatalog.byId("missing").id)
     }
+    @Test fun keyDetectionDoesNotOverwriteManuallySelectedModel() {
+        assertEquals("openai/gpt-4.1", AiProviderCatalog.modelAfterKeyDetection("openai", "openai/gpt-4.1", "openrouter"))
+        assertEquals("openai/gpt-4.1-mini", AiProviderCatalog.modelAfterKeyDetection("openai", "gpt-4.1-mini", "openrouter"))
+        assertEquals("openai/gpt-4.1-mini", AiProviderCatalog.modelAfterKeyDetection("openai", "", "openrouter"))
+    }
+
     @Test fun modelFallbackAlwaysMatchesSelectedProvider() {
         assertEquals("deepseek-chat", AiProviderCatalog.modelFor("deepseek", null))
         assertEquals("meta-llama/Llama-3.3-70B-Instruct-Turbo", AiProviderCatalog.modelFor("together", ""))
