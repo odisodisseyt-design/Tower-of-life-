@@ -33,6 +33,10 @@ object AiProviderCatalog {
 
     fun byId(id: String): AiProviderPreset = presets.firstOrNull { it.id == id } ?: presets.last()
 
+    /** Resolve an absent/blank saved model from the selected provider, not from a global default. */
+    fun modelFor(providerId: String, savedModel: String?): String =
+        savedModel?.takeIf { it.isNotBlank() } ?: byId(providerId).suggestedModel
+
     /** Returns null when the key format does not uniquely identify a provider. */
     fun detect(key: String): AiProviderPreset? {
         val normalized = key.trim()
