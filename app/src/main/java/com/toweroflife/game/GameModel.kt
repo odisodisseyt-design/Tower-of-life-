@@ -45,7 +45,7 @@ object WorldSeed {
         Location("old_ruins","Старые руины","Окрестности","Обломки древних стен покрыты знаками, которых нет на современных картах.",listOf("deep_forest","old_quarry"),4)
     )
     val npcs=listOf(
-        Npc("marek","Марек","Старший стражник","ravenholm_gate","Седой ветеран с выцветшим плащом.","«Стой. Не припоминаю тебя. Откуда пришёл?», schedule=mapOf("morning" to "ravenholm_gate","afternoon" to "ravenholm_gate","evening" to "ravenholm_gate"),factionId="arden_guard"),
+        Npc("marek","Марек","Старший стражник","ravenholm_gate","Седой ветеран с выцветшим плащом.","«Стой. Не припоминаю тебя. Откуда пришёл?»", schedule=mapOf("morning" to "ravenholm_gate","afternoon" to "ravenholm_gate","evening" to "ravenholm_gate"),factionId="arden_guard"),
         Npc("elin","Элин","Торговка","market_square","Практичная женщина за прилавком.","«Смотри, не трогай то, за что не собираешься платить». ",schedule=mapOf("morning" to "market_square","afternoon" to "market_square","evening" to "inn"),factionId="merchants"),
         Npc("bram","Брам","Хозяин таверны","inn","Широкоплечий мужчина с добродушным лицом.","«Сначала еда, потом разговоры». ",schedule=mapOf("morning" to "inn","afternoon" to "inn","evening" to "inn"),factionId="merchants"),
         Npc("sera","Сера Вальд","Распорядитель гильдии","guild_hall","Собранная женщина со шрамом на подбородке.","«Ищешь работу? Начни с доски объявлений». ",schedule=mapOf("morning" to "guild_hall","afternoon" to "guild_hall","evening" to "inn"),factionId="seekers_guild"),
