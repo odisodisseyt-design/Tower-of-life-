@@ -226,7 +226,8 @@ object GameEngine {
   val hour=((newTime/60)%24).toInt()
   val slot=when(hour){in 6..11->"morning";in 12..17->"afternoon";else->"evening"}
   val npcs=s.npcs.map { npc -> val destination=npc.schedule[slot]; if(destination==null) npc else npc.copy(locationId=destination) }
-  return ActionResult(s.copy(player=p.copy(hunger=h,thirst=t,fatigue=f,health=hp),worldMinutes=newTime,npcs=npcs),"Время прошло.")
+  val updatedPlayer=p.copy(hunger=h,thirst=t,fatigue=f,health=hp,alive=p.alive&&hp>0)
+  return ActionResult(s.copy(player=updatedPlayer,worldMinutes=newTime,npcs=npcs,gameOver=s.gameOver||hp<=0),"Время прошло.")
  }
  private fun levelUp(s:GameState):GameState {
   var exp=s.player.experience;var level=s.player.level;var points=s.player.unspentPoints
