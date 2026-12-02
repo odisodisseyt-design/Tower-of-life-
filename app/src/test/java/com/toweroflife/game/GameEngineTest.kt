@@ -45,7 +45,7 @@ class GameEngineTest {
   val water=GameEngine.perform(bread.state,GameAction.Use("water"))
   assertTrue(water.state.player.thirst<80)
  }
- @Test fun statPointsCannotBeSpentWhenEmpty() {
+ @Test fun npcMovesAccordingToDailySchedule() {\n  val s=GameState(player=Player(locationId="inn"),worldMinutes=18*60L)\n  val next=GameEngine.perform(s,GameAction.Wait).state\n  assertEquals("inn",next.npcs.first{it.id=="sera"}.locationId)\n  assertEquals("inn",next.npcs.first{it.id=="ren"}.locationId)\n }\n @Test fun questCannotBeTurnedInAwayFromItsGiver() {\n  val atGuild=GameState(player=Player(locationId="guild_hall"),flags=listOf(WorldFlag("cart_clue","1"),WorldFlag("beast_defeated","1")),quests=WorldSeed.quests.map{if(it.id=="cart")it.copy(status="active")else it})\n  val away=GameEngine.perform(atGuild.copy(player=atGuild.player.copy(locationId="road_ravenholm")),GameAction.CompleteQuest("cart"))\n  assertFalse(away.success)\n  val returned=GameEngine.perform(atGuild,GameAction.CompleteQuest("cart"))\n  assertTrue(returned.success)\n }\n @Test fun statPointsCannotBeSpentWhenEmpty() {
   val r=GameEngine.perform(fresh(),GameAction.Allocate("strength"))
   assertFalse(r.success)
   val earned=fresh().copy(player=fresh().player.copy(unspentPoints=1))
