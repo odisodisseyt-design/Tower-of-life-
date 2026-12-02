@@ -77,6 +77,12 @@ object AiTurnValidator {
             proposal.questChanges.size > 12 || proposal.worldFacts.size > 20 ||
             proposal.memoryNotes.size > MAX_MEMORY_NOTES)
             return AiProposalResult.Rejected("Слишком много изменений за один ход.")
+        if (proposal.inventory.map { it.itemId }.distinct().size != proposal.inventory.size ||
+            proposal.npcRelations.map { it.npcId }.distinct().size != proposal.npcRelations.size ||
+            proposal.npcConditions.map { it.npcId }.distinct().size != proposal.npcConditions.size ||
+            proposal.questChanges.map { it.questId }.distinct().size != proposal.questChanges.size ||
+            proposal.worldFacts.map { it.key }.distinct().size != proposal.worldFacts.size)
+            return AiProposalResult.Rejected("Повторяющиеся изменения в одном ходе запрещены.")
 
         var player = state.player
         var inventory = state.inventory
@@ -134,6 +140,9 @@ object AiTurnValidator {
                 player = levelUp(player.copy(experience = player.experience + currentEnemy.exp, gold = player.gold + currentEnemy.gold))
                 flags = flags.filterNot { it.key == "defeated_" + player.locationId } +
                     WorldFlag("defeated_" + player.locationId, "1")
+                if (currentEnemy.id == "beast") {
+                    flags = flags.filterNot { it.key == "beast_defeated" } + WorldFlag("beast_defeated", "1")
+                }
                 if (currentEnemy.lootItemId != null) {
                     flags = flags.filterNot { it.key == "loot_" + player.locationId } +
                         WorldFlag("loot_" + player.locationId, "1")
@@ -181,6 +190,8 @@ object AiTurnValidator {
             npcs = npcs.map { if (it.id == change.npcId) it.copy(status = change.status) else it }
         }
 
+        var questRewardGold = 0
+        var questRewardExperience = 0
         for (change in proposal.questChanges) {
             if (change.status !in setOf("available", "active", "completed", "failed"))
                 return AiProposalResult.Rejected("Недопустимый статус задания.")
@@ -192,7 +203,26 @@ object AiTurnValidator {
                 else -> setOf(old.status)
             }
             if (change.status !in allowed) return AiProposalResult.Rejected("Недопустимый переход статуса задания.")
+            if (change.status == "completed" && old.status != "completed") {
+                val giver = npcs.firstOrNull { it.id == old.giverId }
+                val ready = when (old.objective) {
+                    "cart" -> flags.any { it.key == "cart_clue" && it.value == "1" } && flags.any { it.key == "beast_defeated" && it.value == "1" }
+                    "beast" -> flags.any { it.key == "beast_defeated" && it.value == "1" }
+                    "herbs" -> flags.any { it.key == "herbs" && it.value == "1" }
+                    else -> false
+                }
+                if (giver?.locationId != player.locationId || giver.status == "dead" || !ready)
+                    return AiProposalResult.Rejected("Условия завершения задания не подтверждены.")
+                questRewardGold += old.rewardGold
+                questRewardExperience += old.rewardExp
+            }
             quests = quests.map { if (it.id == change.questId) it.copy(status = change.status) else it }
+        }
+        if (questRewardGold > 0 || questRewardExperience > 0) {
+            player = levelUp(player.copy(
+                gold = player.gold + questRewardGold,
+                experience = player.experience + questRewardExperience
+            ))
         }
 
         for (fact in proposal.worldFacts) {
