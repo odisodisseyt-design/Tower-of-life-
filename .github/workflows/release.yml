@@ -2,6 +2,10 @@ name: Publish Android release
 
 on:
   push:
+    branches:
+      - roadmap/immersive-gameplay-foundation
+    paths:
+      - .github/workflows/release.yml
     tags:
       - "v*"
   workflow_dispatch:
@@ -16,6 +20,10 @@ permissions:
 
 jobs:
   release:
+    if: >-
+      github.event_name != 'push' ||
+      startsWith(github.ref, 'refs/tags/') ||
+      github.event.head_commit.message == 'Release v0.5.2'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -47,8 +55,10 @@ jobs:
         run: |
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
             echo "tag=${{ inputs.tag }}" >> "$GITHUB_OUTPUT"
-          else
+          elif [[ "${GITHUB_REF}" == refs/tags/* ]]; then
             echo "tag=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
+          else
+            echo "tag=v0.5.2" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Publish GitHub Release with APK
@@ -62,7 +72,6 @@ jobs:
             **Тестовая версия ${{ steps.release.outputs.tag }}.**
 
             APK собран с временной debug-подписью GitHub Actions.
-            Для установки поверх версии с другой подписью потребуется удалить старое приложение.
-            Перед удалением экспортируйте сохранение и импортируйте его после установки.
+            Android не установит его поверх APK с другой подписью. Перед обновлением экспортируйте сохранение, удалите предыдущую версию, установите этот APK и импортируйте сохранение.
           files: app/build/outputs/apk/debug/app-debug.apk
           fail_on_unmatched_files: true
