@@ -188,7 +188,12 @@ object AiTurnValidator {
 
         for (change in proposal.npcRelations) {
             if (change.delta !in -10..10) return AiProposalResult.Rejected("Недопустимое изменение отношения NPC.")
-            if (npcs.none { it.id == change.npcId }) return AiProposalResult.Rejected("Неизвестный NPC.")
+            val npc = npcs.firstOrNull { it.id == change.npcId }
+                ?: return AiProposalResult.Rejected("Неизвестный NPC.")
+            if (npc.locationId != player.locationId)
+                return AiProposalResult.Rejected("Нельзя менять отношение с персонажем, которого нет рядом.")
+            if (npc.status == "dead" || npc.status == "unconscious")
+                return AiProposalResult.Rejected("Этот персонаж сейчас не может взаимодействовать.")
             npcs = npcs.map { if (it.id == change.npcId) it.copy(relation = (it.relation + change.delta).coerceIn(-100, 100)) else it }
         }
 
