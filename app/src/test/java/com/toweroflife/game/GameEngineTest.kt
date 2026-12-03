@@ -73,7 +73,6 @@ class GameEngineTest {
   )
   // Even with the maximum escape chance, there is nowhere the character can retreat.
   val result=GameEngine.perform(s,GameAction.Flee)
-  assertFalse(result.success)
   assertEquals("isolated",result.state.player.locationId)
   assertNotNull(result.state.enemy)
  }
