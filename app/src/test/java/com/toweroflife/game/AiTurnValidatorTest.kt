@@ -68,6 +68,27 @@ class AiTurnValidatorTest {
         assertTrue(result is AiProposalResult.Rejected)
     }
 
+    @Test fun aiCannotChangeRelationWithRemoteNpc() {
+        val state = GameState(player = Player(locationId = "road_ravenholm"))
+        val result = AiTurnValidator.apply(
+            state,
+            AiTurnProposal(npcRelations = listOf(AiNpcRelationDelta("marek", 5)))
+        )
+        assertTrue(result is AiProposalResult.Rejected)
+        assertEquals(0, state.npcs.first { it.id == "marek" }.relation)
+    }
+
+    @Test fun aiCannotChangeRelationWithDeadNpc() {
+        val npc = WorldSeed.npcs.first { it.id == "marek" }.copy(status = "dead")
+        val state = GameState(player = Player(locationId = "ravenholm_gate"), npcs = WorldSeed.npcs.map { if (it.id == "marek") npc else it })
+        val result = AiTurnValidator.apply(
+            state,
+            AiTurnProposal(npcRelations = listOf(AiNpcRelationDelta("marek", 5)))
+        )
+        assertTrue(result is AiProposalResult.Rejected)
+        assertEquals(0, result.let { state.npcs.first { it.id == "marek" }.relation })
+    }
+
     @Test fun aiCannotArbitrarilyKillNpc() {
         val original = GameState()
         val result = AiTurnValidator.apply(
