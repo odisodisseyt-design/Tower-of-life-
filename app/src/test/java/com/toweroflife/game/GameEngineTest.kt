@@ -64,6 +64,33 @@ class GameEngineTest {
   assertTrue(heavy.player.health < careful.player.health)
   assertTrue(quick.player.health > careful.player.health)
  }
+ @Test fun successfulFleeRequiresARealSaferConnectedExit() {
+  val isolated=Location("isolated","Изолированное место","Тест","Нет безопасных выходов.",emptyList(),danger=3)
+  val s=fresh().copy(
+   player=fresh().player.copy(locationId="isolated",stats=Stats(agility=20,perception=20)),
+   locations=listOf(isolated),
+   enemy=Enemy("test","Враг",50,50,1,0,0,0)
+  )
+  // Even with the maximum escape chance, there is nowhere the character can retreat.
+  val result=GameEngine.perform(s,GameAction.Flee)
+  assertFalse(result.success)
+  assertEquals("isolated",result.state.player.locationId)
+  assertNotNull(result.state.enemy)
+ }
+ @Test fun successfulFleeUsesOnlyAnExistingConnectedSaferLocation() {
+  val dangerous=Location("danger","Опасная зона","Тест","Опасно.",listOf("safe"),danger=3)
+  val safe=Location("safe","Безопасная зона","Тест","Тихо.",emptyList(),danger=0)
+  val s=fresh().copy(
+   player=fresh().player.copy(locationId="danger",stats=Stats(agility=20,perception=20)),
+   locations=listOf(dangerous,safe),
+   enemy=Enemy("test","Враг",50,50,1,0,0,0),
+   turn=0
+  )
+  val result=GameEngine.perform(s,GameAction.Flee)
+  assertTrue(result.success)
+  assertEquals("safe",result.state.player.locationId)
+  assertNull(result.state.enemy)
+ }
  @Test fun deadCharacterCannotActAgain() {
   val s=fresh().copy(player=fresh().player.copy(health=1),enemy=Enemy("test","Враг",50,50,100,0,0,0))
   val dead=GameEngine.perform(s,GameAction.Attack())
