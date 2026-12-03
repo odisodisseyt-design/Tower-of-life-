@@ -90,6 +90,19 @@ class GameEngineTest {
   assertEquals("safe",result.state.player.locationId)
   assertNull(result.state.enemy)
  }
+ @Test fun equippedArmorReducesDamageWhenRetreatFails() {
+  val base=fresh().copy(
+   player=fresh().player.copy(stats=Stats(agility=1,perception=1,vitality=5),health=100),
+   enemy=Enemy("test","Враг",50,50,20,0,0,0),
+   turn=0
+  )
+  val unarmored=GameEngine.perform(base,GameAction.Flee)
+  val armored=GameEngine.perform(base.copy(inventory=base.inventory+Item("heavy_armor","Доспех","Тяжёлая броня","armor",defense=8,equipped=true)),GameAction.Flee)
+  assertTrue(unarmored.message.contains("не удалось"))
+  assertTrue(armored.message.contains("не удалось"))
+  assertEquals(8,armored.state.player.health-unarmored.state.player.health)
+  assertNotNull(armored.state.enemy)
+ }
  @Test fun deadCharacterCannotActAgain() {
   val s=fresh().copy(player=fresh().player.copy(health=1),enemy=Enemy("test","Враг",50,50,100,0,0,0))
   val dead=GameEngine.perform(s,GameAction.Attack())
