@@ -89,6 +89,35 @@ class AiTurnValidatorTest {
         assertEquals(0, result.let { state.npcs.first { it.id == "marek" }.relation })
     }
 
+    @Test fun aiCanChangeLocalNpcRelationAfterSuccessfulInteraction() {
+        val state = GameState(player = Player(locationId = "ravenholm_gate"))
+        val result = AiTurnValidator.apply(
+            state,
+            AiTurnProposal(
+                narrative = "Ты спокойно объясняешь ситуацию Мареку, и он начинает тебе доверять.",
+                outcome = "success",
+                npcRelations = listOf(AiNpcRelationDelta("marek", 5))
+            )
+        )
+        assertTrue(result is AiProposalResult.Accepted)
+        assertEquals(5, (result as AiProposalResult.Accepted).state.npcs.first { it.id == "marek" }.relation)
+    }
+
+    @Test fun aiCannotChangeNpcRelationWhileMoving() {
+        val state = GameState(player = Player(locationId = "road_ravenholm"))
+        val result = AiTurnValidator.apply(
+            state,
+            AiTurnProposal(
+                narrative = "Ты проходишь мимо и внезапно становишься другом Марека.",
+                outcome = "success",
+                locationId = "ravenholm_gate",
+                npcRelations = listOf(AiNpcRelationDelta("marek", 10))
+            )
+        )
+        assertTrue(result is AiProposalResult.Rejected)
+        assertEquals(0, state.npcs.first { it.id == "marek" }.relation)
+    }
+
     @Test fun aiCannotArbitrarilyKillNpc() {
         val original = GameState()
         val result = AiTurnValidator.apply(
