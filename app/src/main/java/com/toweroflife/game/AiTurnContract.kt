@@ -86,6 +86,10 @@ object AiTurnValidator {
             proposal.worldFacts.map { it.key }.distinct().size != proposal.worldFacts.size)
             return AiProposalResult.Rejected("Повторяющиеся изменения в одном ходе запрещены.")
 
+        if (proposal.npcRelations.isNotEmpty() &&
+            (proposal.narrative.isBlank() || proposal.outcome !in setOf("success", "partial") || proposal.locationId != null))
+            return AiProposalResult.Rejected("Изменение отношения требует описанного успешного взаимодействия без перемещения.")
+
         var player = state.player
         var inventory = state.inventory
         var npcs = state.npcs
