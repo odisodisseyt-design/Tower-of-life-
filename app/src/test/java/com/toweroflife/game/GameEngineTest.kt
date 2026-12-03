@@ -194,6 +194,17 @@ class GameEngineTest {
   assertEquals(1,result.state.player.skills.first{it.id=="social"}.uses)
  }
 
+ @Test fun dialogueCannotRaiseNpcRelationshipAboveMaximum() {
+  val s=fresh().copy(
+   player=fresh().player.copy(locationId="ravenholm_gate"),
+   npcs=WorldSeed.npcs.map{if(it.id=="marek")it.copy(relation=100)else it}
+  )
+  val result=GameEngine.perform(s,GameAction.Talk("marek"))
+  assertTrue(result.success)
+  assertEquals(100,result.state.npcs.first{it.id=="marek"}.relation)
+ }
+
+
  @Test fun oldSaveModelsHaveSafeDefaults() {
   val player=Player()
   assertEquals(6,player.body.parts.size)
