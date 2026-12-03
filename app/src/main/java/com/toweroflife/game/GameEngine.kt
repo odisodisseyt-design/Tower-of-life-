@@ -209,10 +209,17 @@ object GameEngine {
   val e=s.enemy?:return ActionResult(s,"Бежать не от кого.",false)
   val chance=(s.player.stats.agility*5+s.player.stats.perception*2).coerceIn(5,85)
   val roll=((s.turn*37+s.player.stats.agility*11)%100).toInt()
-  if(roll<chance) {
-   val exit=s.locations.firstOrNull{it.id==s.player.locationId}?.exits?.firstOrNull{(s.locations.firstOrNull{x->x.id==it}?.danger?:0)<(s.locations.firstOrNull{x->x.id==s.player.locationId}?.danger?:0)}
-   val n=s.copy(enemy=null,player=s.player.copy(locationId=exit?: "road_ravenholm"))
-   return ActionResult(log(n,"Отступление","Ты сумел оторваться от противника."),"Тебе удалось отступить.")
+  val currentLocation=s.locations.firstOrNull{it.id==s.player.locationId}
+  val currentDanger=currentLocation?.danger?:return ActionResult(s,"Текущее место не найдено.",false)
+  val exit=currentLocation.exits.firstOrNull{id->
+   val destination=s.locations.firstOrNull{it.id==id}
+   destination!=null && destination.danger<currentDanger
+  }
+  // Successful retreat must use a real, connected route to a less dangerous place.
+  // Never teleport the player to a hard-coded fallback location.
+  if(exit!=null && roll<chance) {
+   val n=s.copy(enemy=null,player=s.player.copy(locationId=exit))
+   return ActionResult(log(n,"Отступление","Ты сумел оторваться от противника и отступил: "+(s.locations.first{it.id==exit}.name)+"."),"Тебе удалось отступить.")
   }
   val damage=max(1,e.attack-s.player.stats.vitality/3)
   val hp=max(0,s.player.health-damage)
