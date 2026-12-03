@@ -211,6 +211,17 @@ class GameEngineTest {
  }
 
 
+ @Test fun fractionalBleedingAccumulatesAcrossHalfHourWaits() {
+  val body=BodyState(injuries=listOf(BodyInjury("slow_bleed","torso","Небольшая рана",5,"Кровотечение",1)))
+  val wounded=fresh().copy(player=fresh().player.copy(health=100,body=body))
+  val first=GameEngine.perform(wounded,GameAction.Wait)
+  assertEquals(100,first.state.player.health)
+  val second=GameEngine.perform(first.state,GameAction.Wait)
+  assertEquals(99,second.state.player.health)
+  assertEquals(60L,second.state.worldMinutes)
+ }
+
+
  @Test fun lethalAttackEndsCombatBeforeEnemyCanRetaliate() {
   val s=fresh().copy(
    player=fresh().player.copy(health=73),
