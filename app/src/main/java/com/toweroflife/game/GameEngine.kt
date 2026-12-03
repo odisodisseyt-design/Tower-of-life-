@@ -92,7 +92,7 @@ object GameEngine {
   if(id=="sera") msg+="\n\n«На доске есть дело о пропавшей повозке. Начни со старой дороги»."
   if(id=="vessa") msg+="\n\n«Мне нужны три пучка лунной мяты. Она растёт у кромки леса»."
   if(id=="marek") msg+="\n\n«Не ходи в лес неподготовленным. Там видели падальщиков»."
-  val n=log(s.copy(player=train(s.player,"social","Общение"),npcs=s.npcs.map{if(it.id==id)it.copy(relation=it.relation+1)else it}),"Разговор: "+npc.name,msg)
+  val n=log(s.copy(player=train(s.player,"social","Общение"),npcs=s.npcs.map{if(it.id==id)it.copy(relation=(it.relation+1).coerceIn(-100,100))else it}),"Разговор: "+npc.name,msg)
   return ActionResult(n,msg)
  }
  private fun accept(s:GameState,id:String):ActionResult {
