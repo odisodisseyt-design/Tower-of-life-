@@ -221,7 +221,8 @@ object GameEngine {
    val n=s.copy(enemy=null,player=s.player.copy(locationId=exit))
    return ActionResult(log(n,"Отступление","Ты сумел оторваться от противника и отступил: "+(s.locations.first{it.id==exit}.name)+"."),"Тебе удалось отступить.")
   }
-  val damage=max(1,e.attack-s.player.stats.vitality/3)
+  val armor=s.inventory.firstOrNull{it.equipped&&it.category=="armor"}
+  val damage=max(1,e.attack-s.player.stats.vitality/3-(armor?.defense?:0))
   val hp=max(0,s.player.health-damage)
   var n=s.copy(player=wound(s.player.copy(health=hp),damage,s.turn),enemy=e)
   if(hp==0)n=n.copy(player=n.player.copy(alive=false),gameOver=true)
