@@ -244,7 +244,8 @@ object GameEngine {
  private fun tick(s:GameState,minutes:Int):ActionResult {
   val p=s.player
   val h=(p.hunger+max(1,minutes/180)).coerceAtMost(100);val t=(p.thirst+max(1,minutes/90)).coerceAtMost(100);val f=(p.fatigue+max(1,minutes/60)).coerceAtMost(100)
-  val bleeding=p.body.injuries.filter{!it.treated}.sumOf{it.bleedingPerHour}*minutes/60
+  val bleedingPerHour=p.body.injuries.filter{!it.treated}.sumOf{it.bleedingPerHour}
+  val bleeding=bleedingPerHour*(s.worldMinutes+minutes)/60-bleedingPerHour*s.worldMinutes/60
   val hp=if(h>=90||t>=90||f>=95)max(1,p.health-1-bleeding)else max(0,p.health-bleeding)
   val newTime=s.worldMinutes+minutes
   val hour=((newTime/60)%24).toInt()
