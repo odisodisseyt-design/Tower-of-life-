@@ -144,26 +144,8 @@ object AiTurnValidator {
         if (newGold < 0) return AiProposalResult.Rejected("Недостаточно золота.")
         val newHealth = (player.health + proposal.playerHealthDelta).coerceIn(0, player.maxHealth)
         player = player.copy(gold = newGold, health = newHealth, alive = player.alive && newHealth > 0)
-        var enemy = state.enemy
-        if (proposal.enemyHealthDelta != 0) {
-            val currentEnemy = enemy ?: return AiProposalResult.Rejected("Нет противника для изменения здоровья.")
-            val remainingHealth = (currentEnemy.health + proposal.enemyHealthDelta).coerceIn(0, currentEnemy.maxHealth)
-            if (remainingHealth == 0) {
-                player = levelUp(player.copy(experience = player.experience + currentEnemy.exp, gold = player.gold + currentEnemy.gold))
-                flags = flags.filterNot { it.key == "defeated_" + player.locationId } +
-                    WorldFlag("defeated_" + player.locationId, "1")
-                if (currentEnemy.id == "beast") {
-                    flags = flags.filterNot { it.key == "beast_defeated" } + WorldFlag("beast_defeated", "1")
-                }
-                if (currentEnemy.lootItemId != null) {
-                    flags = flags.filterNot { it.key == "loot_" + player.locationId } +
-                        WorldFlag("loot_" + player.locationId, "1")
-                }
-                enemy = null
-            } else {
-                enemy = currentEnemy.copy(health = remainingHealth)
-            }
-        }
+        // Enemy health and death are exclusively owned by GameEngine.
+        val enemy = state.enemy
 
         for (change in proposal.inventory) {
             if (change.itemId.isBlank() || change.quantityDelta == 0 ||
@@ -197,17 +179,7 @@ object AiTurnValidator {
             npcs = npcs.map { if (it.id == change.npcId) it.copy(relation = (it.relation + change.delta).coerceIn(-100, 100)) else it }
         }
 
-        if (proposal.npcConditions.isNotEmpty())
-            return AiProposalResult.Rejected("ИИ не может самостоятельно менять состояние NPC. Это делает только подтверждённая механика мира.");
-        for (change in proposal.npcConditions) {
-            if (change.status !in setOf("dead", "unconscious", "injured", "healthy"))
-                return AiProposalResult.Rejected("Недопустимое состояние NPC.")
-            val npc = npcs.firstOrNull { it.id == change.npcId }
-                ?: return AiProposalResult.Rejected("Неизвестный NPC.")
-            if (npc.status == "dead" && change.status != "dead")
-                return AiProposalResult.Rejected("Нельзя самовольно возвращать погибшего NPC к жизни.")
-            npcs = npcs.map { if (it.id == change.npcId) it.copy(status = change.status) else it }
-        }
+        // NPC condition changes are reserved for deterministic world mechanics.
 
         var questRewardGold = 0
         var questRewardExperience = 0
