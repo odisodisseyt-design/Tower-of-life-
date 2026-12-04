@@ -355,6 +355,7 @@ fun GameShell(storage:GameStorage,initial:GameState,export:(String)->Unit,openUr
         GameButton("СИЛЬНЫЙ УДАР"){act(GameAction.Attack("heavy"))}
         if("arcane_bolt" in p.knownSpells)GameButton("ИСКРА · 8 МАНЫ",enabled=p.mana>=8){act(GameAction.CastSpell("arcane_bolt"))}
         if("arcane_ward" in p.knownSpells)GameButton("РУННЫЙ ЩИТ · 6 МАНЫ",enabled=p.mana>=6){act(GameAction.CastSpell("arcane_ward"))}
+        if("arcane_mend" in p.knownSpells)GameButton("МАЛОЕ ИСЦЕЛЕНИЕ · 10 МАНЫ",enabled=p.mana>=10 && p.health<p.maxHealth && state.enemy==null){act(GameAction.CastSpell("arcane_mend"))}
         GameButton("ОТСТУПИТЬ"){act(GameAction.Flee)}
        }
       } else {
