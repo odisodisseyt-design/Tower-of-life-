@@ -312,12 +312,21 @@ class GameEngineTest {
 
  @Test fun runeShardUnlocksArcaneBoltAndIsConsumed() {
   val shard=Item("rune_shard","Рунический осколок","Фрагмент руны.","material")
-  val state=fresh().copy(inventory=fresh().inventory+shard)
+  val state=fresh().copy(player=fresh().player.copy(locationId="ravenholm_gate"),inventory=fresh().inventory+shard)
   val learned=GameEngine.perform(state,GameAction.LearnSpell("arcane_bolt"))
   assertTrue(learned.success)
   assertTrue("arcane_bolt" in learned.state.player.knownSpells)
   assertFalse(learned.state.inventory.any{it.id=="rune_shard"})
   assertTrue(learned.state.player.skills.any{it.id=="magic"&&it.experience==25})
+ }
+
+ @Test fun runeStudyIsBlockedOutsideSafeZonesAndDuringCombat() {
+  val shard=Item("rune_shard","Рунический осколок","Фрагмент руны.","material")
+  val unsafe=fresh().copy(inventory=fresh().inventory+shard)
+  val denied=GameEngine.perform(unsafe,GameAction.LearnSpell("arcane_bolt"))
+  assertFalse(denied.success)
+  assertFalse("arcane_bolt" in denied.state.player.knownSpells)
+  assertTrue(denied.state.inventory.any{it.id=="rune_shard"})
  }
 
  @Test fun arcaneBoltConsumesManaAndDealsDeterministicDamage() {
