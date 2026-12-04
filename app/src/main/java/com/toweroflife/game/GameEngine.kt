@@ -15,6 +15,8 @@ sealed class GameAction {
  data class Sell(val id:String,val amount:Int=1):GameAction()
  data class Craft(val recipe:String):GameAction()
  data class Attack(val style:String="careful"):GameAction()
+ data class LearnSpell(val id:String):GameAction()
+ data class CastSpell(val id:String):GameAction()
  data object Flee:GameAction()
  data object Rest:GameAction()
  data class Allocate(val stat:String):GameAction()
@@ -39,6 +41,8 @@ object GameEngine {
    is GameAction.Sell -> trade(s,a.id,a.amount,false)
    is GameAction.Craft -> craft(s,a.recipe)
    is GameAction.Attack -> attack(s,a.style)
+   is GameAction.LearnSpell -> learnSpell(s,a.id)
+   is GameAction.CastSpell -> castSpell(s,a.id)
    GameAction.Flee -> flee(s)
    GameAction.Rest -> rest(s)
    is GameAction.Allocate -> allocate(s,a.stat)
@@ -216,6 +220,40 @@ object GameEngine {
   n=log(n,if(hp==0)"Смерть" else "Бой", "Ты наносишь "+dealt+" урона. Противник отвечает: "+taken+".")
   return ActionResult(n,if(hp==0)"Ты погиб. Смерть в Башне окончательна." else "Урон противнику: "+dealt+". Получено урона: "+taken+". Здоровье: "+hp)
  }
+ private fun learnSpell(s:GameState,id:String):ActionResult {
+  if(id!="arcane_bolt")return ActionResult(s,"Такого заклинания пока не существует.",false)
+  if(id in s.player.knownSpells)return ActionResult(s,"Это заклинание уже изучено.",false)
+  val shard=s.inventory.firstOrNull{it.id=="rune_shard"}?:return ActionResult(s,"Для расшифровки формулы нужен рунический осколок.",false)
+  val inventory=if(shard.quantity<=1)s.inventory-shard else s.inventory.map{if(it.id=="rune_shard")it.copy(quantity=it.quantity-1)else it}
+  val player=train(s.player.copy(knownSpells=s.player.knownSpells+id),"magic","Магия",25)
+  val n=log(s.copy(player=player,inventory=inventory),"Изучено заклинание","Ты расшифровал руническую формулу: «Искра».")
+  return ActionResult(n,"Изучено заклинание «Искра». Теперь его можно применить в бою.")
+ }
+ private fun castSpell(s:GameState,id:String):ActionResult {
+  val enemy=s.enemy?:return ActionResult(s,"Для этого заклинания сейчас нет боевой цели.",false)
+  if(id !in s.player.knownSpells)return ActionResult(s,"Ты ещё не знаешь это заклинание.",false)
+  if(id!="arcane_bolt")return ActionResult(s,"Формула пока не поддерживается.",false)
+  val cost=8
+  if(s.player.mana<cost)return ActionResult(s,"Недостаточно маны: нужно "+cost+", доступно "+s.player.mana+".",false)
+  val rank=s.player.skills.firstOrNull{it.id=="magic"}?.rank?:1
+  val dealt=max(1,s.player.stats.intelligence+rank*2-enemy.defense)
+  val remaining=enemy.health-dealt
+  var player=train(s.player.copy(mana=s.player.mana-cost),"magic","Магия",15)
+  if(remaining<=0) {
+   var n=s.copy(enemy=null,player=player.copy(experience=player.experience+enemy.exp,gold=player.gold+enemy.gold))
+   n=setFlag(n,"beast_defeated");n=setFlag(n,"defeated_"+player.locationId)
+   if(enemy.lootItemId!=null)n=setFlag(n,"loot_"+player.locationId)
+   n=levelUp(n)
+   return ActionResult(log(n,"Победа магией","«Искра» наносит "+dealt+" урона. Противник повержен."),"«Искра» наносит "+dealt+" урона и побеждает противника. Получено "+enemy.exp+" опыта.")
+  }
+  val armor=s.inventory.firstOrNull{it.equipped&&it.category=="armor"}
+  val taken=max(1,enemy.attack-player.stats.vitality/3-(armor?.defense?:0))
+  val hp=max(0,player.health-taken)
+  player=wound(player.copy(health=hp),taken,s.turn)
+  if(hp==0)player=player.copy(alive=false)
+  val n=log(s.copy(player=player,enemy=enemy.copy(health=remaining),gameOver=hp==0),"Магия","«Искра» наносит "+dealt+" урона. Противник отвечает: "+taken+".")
+  return ActionResult(n,if(hp==0)"Заклинание нанесло "+dealt+" урона, но ответный удар оказался смертельным." else "«Искра» наносит "+dealt+" урона. Получено "+taken+" урона.")
+ }
  private fun flee(s:GameState):ActionResult {
   val e=s.enemy?:return ActionResult(s,"Бежать не от кого.",false)
   val chance=(s.player.stats.agility*5+s.player.stats.perception*2).coerceIn(5,85)
@@ -243,7 +281,8 @@ object GameEngine {
   val loc=s.locations.firstOrNull{it.id==s.player.locationId}
   if(loc?.safe!=true)return ActionResult(s,"Здесь слишком опасно для отдыха.",false)
   val hp=min(s.player.maxHealth,s.player.health+20)
-  val n=tick(s.copy(player=s.player.copy(health=hp,fatigue=max(0,s.player.fatigue-50))),480).state
+  val mana=min(s.player.maxMana,s.player.mana+12+s.player.stats.willpower/2)
+  val n=tick(s.copy(player=s.player.copy(health=hp,mana=mana,fatigue=max(0,s.player.fatigue-50))),480).state
   return ActionResult(log(n,"Отдых","Ты провёл несколько часов в безопасном месте."),"Ты отдохнул. Здоровье: "+hp+"/"+s.player.maxHealth)
  }
  private fun allocate(s:GameState,key:String):ActionResult {
@@ -251,7 +290,8 @@ object GameEngine {
   val st=s.player.stats
   val ns=when(key){"strength"->st.copy(strength=st.strength+1);"agility"->st.copy(agility=st.agility+1);"vitality"->st.copy(vitality=st.vitality+1);"intelligence"->st.copy(intelligence=st.intelligence+1);"perception"->st.copy(perception=st.perception+1);"willpower"->st.copy(willpower=st.willpower+1);else->return ActionResult(s,"Неизвестная характеристика.",false)}
   val vitalityGain=if(key=="vitality")5 else 0
-  val updatedPlayer=s.player.copy(stats=ns,unspentPoints=s.player.unspentPoints-1,maxHealth=s.player.maxHealth+vitalityGain,health=(s.player.health+vitalityGain).coerceAtMost(s.player.maxHealth+vitalityGain))
+  val manaGain=when(key){"intelligence"->2;"willpower"->1;else->0}
+  val updatedPlayer=s.player.copy(stats=ns,unspentPoints=s.player.unspentPoints-1,maxHealth=s.player.maxHealth+vitalityGain,health=(s.player.health+vitalityGain).coerceAtMost(s.player.maxHealth+vitalityGain),maxMana=s.player.maxMana+manaGain,mana=(s.player.mana+manaGain).coerceAtMost(s.player.maxMana+manaGain))
   return ActionResult(s.copy(player=updatedPlayer),"Характеристика увеличена.")
  }
  private fun tick(s:GameState,minutes:Int):ActionResult {
