@@ -52,9 +52,9 @@ object GameEngine {
   val existing=items.firstOrNull{it.id==item.id}
   return if(existing==null)items+item else items.map{if(it.id==item.id)it.copy(quantity=it.quantity+item.quantity)else it}
  }
- private fun train(p:Player,id:String,name:String):Player {
+ private fun train(p:Player,id:String,name:String,xpGain:Int=10):Player {
   val current=p.skills.firstOrNull{it.id==id}?:SkillProgress(id,name)
-  val next=current.copy(uses=current.uses+1,experience=current.experience+10,rank=1+(current.experience+10)/100)
+  val next=current.copy(uses=current.uses+1,experience=current.experience+xpGain,rank=1+(current.experience+xpGain)/100)
   return p.copy(skills=if(p.skills.any{it.id==id})p.skills.map{if(it.id==id)next else it}else p.skills+next)
  }
  private fun wound(p:Player,damage:Int,turn:Long):Player {
@@ -186,7 +186,7 @@ object GameEngine {
   val remaining=consume(consume(s.inventory,"cloth"),"moon_mint")
   val inventory=addToInventory(remaining,WorldSeed.marketItems.first{it.id=="bandage"})
   if(!fitsInventory(inventory))return ActionResult(s,"Для готового бинта не хватает места в инвентаре.",false)
-  return ActionResult(log(s.copy(player=train(s.player,"crafting","Ремесло"),inventory=inventory),"Изготовлен бинт","Ты изготовил бинт из полотна и лунной мяты."),"Изготовлен бинт. Его можно использовать для восстановления здоровья.")
+  return ActionResult(log(s.copy(player=train(s.player,"crafting","Ремесло",10+s.player.stats.intelligence/2),inventory=inventory),"Изготовлен бинт","Ты изготовил бинт из полотна и лунной мяты."),"Изготовлен бинт. Его можно использовать для восстановления здоровья.")
  }
  private fun attack(s:GameState,style:String):ActionResult {
   val e=s.enemy?:return ActionResult(s,"Противника рядом нет.",false)
@@ -252,7 +252,7 @@ object GameEngine {
  }
  private fun tick(s:GameState,minutes:Int):ActionResult {
   val p=s.player
-  val h=(p.hunger+max(1,minutes/180)).coerceAtMost(100);val t=(p.thirst+max(1,minutes/90)).coerceAtMost(100);val f=(p.fatigue+max(1,minutes/60)).coerceAtMost(100)
+  val h=(p.hunger+max(1,minutes/180)).coerceAtMost(100);val t=(p.thirst+max(1,minutes/90)).coerceAtMost(100);val f=(p.fatigue+max(1,minutes/(60+p.stats.willpower*2))).coerceAtMost(100)
   val bleedingPerHour=p.body.injuries.filter{!it.treated}.sumOf{it.bleedingPerHour}
   val bleeding=(bleedingPerHour*(s.worldMinutes+minutes)/60-bleedingPerHour*s.worldMinutes/60).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
   val hp=if(h>=90||t>=90||f>=95)max(1,p.health-1-bleeding)else max(0,p.health-bleeding)
