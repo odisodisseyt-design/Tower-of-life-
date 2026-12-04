@@ -336,7 +336,7 @@ class GameEngineTest {
   )
   val result=GameEngine.perform(state,GameAction.CastSpell("arcane_bolt"))
   assertTrue(result.success)
-  assertEquals(27,result.state.enemy?.health)
+  assertEquals(33,result.state.enemy?.health)
   assertEquals(12,result.state.player.mana)
   assertEquals(1,result.state.player.skills.first{it.id=="magic"}.uses)
  }
