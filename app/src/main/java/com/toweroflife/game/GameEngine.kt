@@ -222,20 +222,34 @@ object GameEngine {
   return ActionResult(n,if(hp==0)"Ты погиб. Смерть в Башне окончательна." else "Урон противнику: "+dealt+". Получено урона: "+taken+". Здоровье: "+hp)
  }
  private fun learnSpell(s:GameState,id:String):ActionResult {
-  if(id !in setOf("arcane_bolt","arcane_ward"))return ActionResult(s,"Такого заклинания пока не существует.",false)
+  if(id !in setOf("arcane_bolt","arcane_ward","arcane_mend"))return ActionResult(s,"Такого заклинания пока не существует.",false)
   if(s.enemy!=null)return ActionResult(s,"Нельзя спокойно изучать руны во время боя.",false)
   if(s.locations.firstOrNull{it.id==s.player.locationId}?.safe!=true)return ActionResult(s,"Изучать руны можно только в безопасном месте.",false)
   if(id in s.player.knownSpells)return ActionResult(s,"Это заклинание уже изучено.",false)
   val shard=s.inventory.firstOrNull{it.id=="rune_shard"}?:return ActionResult(s,"Для расшифровки формулы нужен рунический осколок.",false)
   val inventory=if(shard.quantity<=1)s.inventory-shard else s.inventory.map{if(it.id=="rune_shard")it.copy(quantity=it.quantity-1)else it}
-  val spellName=if(id=="arcane_bolt")"Искра" else "Рунный щит"
+  val spellName=when(id){"arcane_bolt"->"Искра";"arcane_ward"->"Рунный щит";else->"Малое исцеление"}
   val player=train(s.player.copy(knownSpells=s.player.knownSpells+id),"magic","Магия",25)
   val n=log(s.copy(player=player,inventory=inventory),"Изучено заклинание","Ты расшифровал руническую формулу: «"+spellName+"».")
   return ActionResult(n,"Изучено заклинание «"+spellName+"».")
  }
  private fun castSpell(s:GameState,id:String):ActionResult {
-  val enemy=s.enemy?:return ActionResult(s,"Для этого заклинания сейчас нет боевой цели.",false)
   if(id !in s.player.knownSpells)return ActionResult(s,"Ты ещё не знаешь это заклинание.",false)
+  if(id=="arcane_mend") {
+   if(s.enemy!=null)return ActionResult(s,"Исцеление можно безопасно применять только вне боя.",false)
+   val location=s.locations.firstOrNull{it.id==s.player.locationId}
+   if(location?.safe!=true)return ActionResult(s,"Для исцеления нужна безопасная зона.",false)
+   val cost=10
+   if(s.player.mana<cost)return ActionResult(s,"Недостаточно маны: нужно "+cost+", доступно "+s.player.mana+".",false)
+   if(s.player.health>=s.player.maxHealth)return ActionResult(s,"Здоровье уже полностью восстановлено.",false)
+   val rank=s.player.skills.firstOrNull{it.id=="magic"}?.rank?:1
+   val amount=10+s.player.stats.intelligence*2+rank*2
+   val restored=minOf(amount,s.player.maxHealth-s.player.health)
+   val player=train(s.player.copy(mana=s.player.mana-cost,health=s.player.health+restored),"magic","Магия",15)
+   val n=log(s.copy(player=player),"Малое исцеление","Руническая формула восстанавливает "+restored+" здоровья.")
+   return ActionResult(n,"Восстановлено "+restored+" здоровья. Потрачено "+cost+" маны.")
+  }
+  val enemy=s.enemy?:return ActionResult(s,"Для этого заклинания сейчас нет боевой цели.",false)
   if(id=="arcane_ward") {
    val cost=6
    if(s.player.mana<cost)return ActionResult(s,"Недостаточно маны: нужно "+cost+", доступно "+s.player.mana+".",false)
