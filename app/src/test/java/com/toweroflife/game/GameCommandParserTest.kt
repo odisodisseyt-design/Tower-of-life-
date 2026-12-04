@@ -59,6 +59,8 @@ class GameCommandParserTest {
         assertEquals(GameAction.LearnSpell("arcane_bolt"), GameCommandParser.parse("Изучить искру", safe).action)
         val combat = safe.copy(enemy = Enemy("wolf", "Волк", 20, 20, 5, 1, 5, 2))
         assertEquals(GameAction.CastSpell("arcane_bolt"), GameCommandParser.parse("Применить искру", combat).action)
+        assertEquals(GameAction.LearnSpell("arcane_ward"), GameCommandParser.parse("Изучить рунный щит", safe).action)
+        assertEquals(GameAction.CastSpell("arcane_ward"), GameCommandParser.parse("Применить защитный щит", combat).action)
     }
 
     @Test fun deadGameDoesNotParseNewActions() {
