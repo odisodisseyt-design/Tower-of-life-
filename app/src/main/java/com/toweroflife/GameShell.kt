@@ -120,6 +120,8 @@ fun GameShell(storage:GameStorage,initial:GameState,export:(String)->Unit,openUr
   is GameAction.Move -> "Перейти в "+(state.locations.firstOrNull{it.id==action.id}?.name?:action.id)
   is GameAction.Talk -> "Поговорить с "+(state.npcs.firstOrNull{it.id==action.id}?.name?:action.id)
   is GameAction.Attack -> "Атаковать противника"
+  is GameAction.LearnSpell -> "Изучить заклинание"
+  is GameAction.CastSpell -> "Применить заклинание"
   GameAction.Flee -> "Отступить от противника"
   GameAction.Rest -> "Отдохнуть"
   GameAction.Wait -> "Подождать"
