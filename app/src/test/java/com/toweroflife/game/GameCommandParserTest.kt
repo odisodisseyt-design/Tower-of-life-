@@ -61,6 +61,9 @@ class GameCommandParserTest {
         assertEquals(GameAction.CastSpell("arcane_bolt"), GameCommandParser.parse("Применить искру", combat).action)
         assertEquals(GameAction.LearnSpell("arcane_ward"), GameCommandParser.parse("Изучить рунный щит", safe).action)
         assertEquals(GameAction.CastSpell("arcane_ward"), GameCommandParser.parse("Применить защитный щит", combat).action)
+        assertEquals(GameAction.LearnSpell("arcane_mend"), GameCommandParser.parse("Изучить малое исцеление", safe).action)
+        val healer = safe.copy(player = safe.player.copy(knownSpells = listOf("arcane_mend")))
+        assertEquals(GameAction.CastSpell("arcane_mend"), GameCommandParser.parse("Применить исцеление", healer).action)
     }
 
     @Test fun deadGameDoesNotParseNewActions() {
