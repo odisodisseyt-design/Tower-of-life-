@@ -250,7 +250,9 @@ object GameEngine {
   if(s.player.unspentPoints<=0)return ActionResult(s,"Нет свободных очков.",false)
   val st=s.player.stats
   val ns=when(key){"strength"->st.copy(strength=st.strength+1);"agility"->st.copy(agility=st.agility+1);"vitality"->st.copy(vitality=st.vitality+1);"intelligence"->st.copy(intelligence=st.intelligence+1);"perception"->st.copy(perception=st.perception+1);"willpower"->st.copy(willpower=st.willpower+1);else->return ActionResult(s,"Неизвестная характеристика.",false)}
-  return ActionResult(s.copy(player=s.player.copy(stats=ns,unspentPoints=s.player.unspentPoints-1)),"Характеристика увеличена.")
+  val vitalityGain=if(key=="vitality")5 else 0
+  val updatedPlayer=s.player.copy(stats=ns,unspentPoints=s.player.unspentPoints-1,maxHealth=s.player.maxHealth+vitalityGain,health=(s.player.health+vitalityGain).coerceAtMost(s.player.maxHealth+vitalityGain))
+  return ActionResult(s.copy(player=updatedPlayer),"Характеристика увеличена.")
  }
  private fun tick(s:GameState,minutes:Int):ActionResult {
   val p=s.player
