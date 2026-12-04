@@ -83,6 +83,32 @@ class GameEngineTest {
   assertNull(a.state.enemy)
   assertTrue(a.state.flags.any{it.key=="beast_defeated"})
  }
+ @Test fun equippedWeaponAddsItsAttackValueToDamage() {
+  val enemy=Enemy("test","Враг",100,100,1,0,0,0)
+  val base=fresh().copy(enemy=enemy)
+  val weapon=Item("test_sword","Меч","Тестовый меч","weapon",attack=7,equipped=true)
+  val plain=GameEngine.perform(base,GameAction.Attack()).state.enemy!!.health
+  val armed=GameEngine.perform(base.copy(inventory=base.inventory+weapon),GameAction.Attack()).state.enemy!!.health
+  assertEquals(7,plain-armed)
+ }
+
+ @Test fun combatSkillRankImprovesSubsequentAttackDamage() {
+  val enemy=Enemy("test","Враг",100,100,1,0,0,0)
+  val base=fresh().copy(enemy=enemy)
+  val novice=GameEngine.perform(base,GameAction.Attack()).state.enemy!!.health
+  val trained=base.copy(player=base.player.copy(skills=listOf(SkillProgress("combat","Бой",uses=10,experience=100,rank=2))))
+  val expert=GameEngine.perform(trained,GameAction.Attack()).state.enemy!!.health
+  assertEquals(1,novice-expert)
+ }
+
+ @Test fun equippedArmorReducesDamageDuringCombat() {
+  val base=fresh().copy(enemy=Enemy("test","Враг",100,100,20,0,0,0))
+  val plain=GameEngine.perform(base,GameAction.Attack()).state.player.health
+  val armor=Item("test_armor","Броня","Тестовая броня","armor",defense=6,equipped=true)
+  val protected=GameEngine.perform(base.copy(inventory=base.inventory+armor),GameAction.Attack()).state.player.health
+  assertEquals(6,protected-plain)
+ }
+
  @Test fun attackStylesTradeDamageForExposure() {
   val base=fresh().copy(enemy=Enemy("test","Враг",100,100,12,0,0,0))
   val careful=GameEngine.perform(base,GameAction.Attack("careful")).state
