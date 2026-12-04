@@ -213,27 +213,41 @@ object GameEngine {
    return ActionResult(log(n,"Победа","Противник повержен. Получено "+e.exp+" опыта и "+e.gold+" монет."),"Ты наносишь "+dealt+" урона и побеждаешь. +"+e.exp+" опыта, +"+e.gold+" монет.")
   }
   val exposed=when(style){"heavy"->2;"quick"->-2;else->0}
-  val taken=max(1,e.attack-p.stats.vitality/3-(armor?.defense?:0)+exposed)
+  val raw=max(1,e.attack-p.stats.vitality/3-(armor?.defense?:0)+exposed)
+  val taken=max(1,raw-p.wardPoints)
   val hp=max(0,p.health-taken)
-  var n=s.copy(enemy=e.copy(health=remaining),player=wound(train(p.copy(health=hp),"combat","Бой"),taken,s.turn))
+  var n=s.copy(enemy=e.copy(health=remaining),player=wound(train(p.copy(health=hp,wardPoints=0),"combat","Бой"),taken,s.turn))
   if(hp==0)n=n.copy(player=n.player.copy(alive=false),gameOver=true)
   n=log(n,if(hp==0)"Смерть" else "Бой", "Ты наносишь "+dealt+" урона. Противник отвечает: "+taken+".")
   return ActionResult(n,if(hp==0)"Ты погиб. Смерть в Башне окончательна." else "Урон противнику: "+dealt+". Получено урона: "+taken+". Здоровье: "+hp)
  }
  private fun learnSpell(s:GameState,id:String):ActionResult {
-  if(id!="arcane_bolt")return ActionResult(s,"Такого заклинания пока не существует.",false)
+  if(id !in setOf("arcane_bolt","arcane_ward"))return ActionResult(s,"Такого заклинания пока не существует.",false)
   if(s.enemy!=null)return ActionResult(s,"Нельзя спокойно изучать руны во время боя.",false)
   if(s.locations.firstOrNull{it.id==s.player.locationId}?.safe!=true)return ActionResult(s,"Изучать руны можно только в безопасном месте.",false)
   if(id in s.player.knownSpells)return ActionResult(s,"Это заклинание уже изучено.",false)
   val shard=s.inventory.firstOrNull{it.id=="rune_shard"}?:return ActionResult(s,"Для расшифровки формулы нужен рунический осколок.",false)
   val inventory=if(shard.quantity<=1)s.inventory-shard else s.inventory.map{if(it.id=="rune_shard")it.copy(quantity=it.quantity-1)else it}
+  val spellName=if(id=="arcane_bolt")"Искра" else "Рунный щит"
   val player=train(s.player.copy(knownSpells=s.player.knownSpells+id),"magic","Магия",25)
-  val n=log(s.copy(player=player,inventory=inventory),"Изучено заклинание","Ты расшифровал руническую формулу: «Искра».")
-  return ActionResult(n,"Изучено заклинание «Искра». Теперь его можно применить в бою.")
+  val n=log(s.copy(player=player,inventory=inventory),"Изучено заклинание","Ты расшифровал руническую формулу: «"+spellName+"».")
+  return ActionResult(n,"Изучено заклинание «"+spellName+"».")
  }
  private fun castSpell(s:GameState,id:String):ActionResult {
   val enemy=s.enemy?:return ActionResult(s,"Для этого заклинания сейчас нет боевой цели.",false)
   if(id !in s.player.knownSpells)return ActionResult(s,"Ты ещё не знаешь это заклинание.",false)
+  if(id=="arcane_ward") {
+   val cost=6
+   if(s.player.mana<cost)return ActionResult(s,"Недостаточно маны: нужно "+cost+", доступно "+s.player.mana+".",false)
+   val player=train(s.player.copy(mana=s.player.mana-cost,wardPoints=6),"magic","Магия",15)
+   val armor=s.inventory.firstOrNull{it.equipped&&it.category=="armor"}
+   val raw=max(1,enemy.attack-player.stats.vitality/3-(armor?.defense?:0))
+   val taken=max(1,raw-player.wardPoints)
+   val hp=max(0,player.health-taken)
+   val wounded=wound(player.copy(health=hp,wardPoints=0,alive=hp>0),taken,s.turn)
+   val n=log(s.copy(player=wounded,enemy=enemy,gameOver=hp==0),"Рунный щит","Щит поглощает "+(raw-taken)+" урона. Получено: "+taken+".")
+   return ActionResult(n,if(hp==0)"Щит ослабил удар, но ты погиб." else "Рунный щит поглотил "+(raw-taken)+" урона. Получено: "+taken+".")
+  }
   if(id!="arcane_bolt")return ActionResult(s,"Формула пока не поддерживается.",false)
   val cost=8
   if(s.player.mana<cost)return ActionResult(s,"Недостаточно маны: нужно "+cost+", доступно "+s.player.mana+".",false)
@@ -249,9 +263,10 @@ object GameEngine {
    return ActionResult(log(n,"Победа магией","«Искра» наносит "+dealt+" урона. Противник повержен."),"«Искра» наносит "+dealt+" урона и побеждает противника. Получено "+enemy.exp+" опыта.")
   }
   val armor=s.inventory.firstOrNull{it.equipped&&it.category=="armor"}
-  val taken=max(1,enemy.attack-player.stats.vitality/3-(armor?.defense?:0))
+  val raw=max(1,enemy.attack-player.stats.vitality/3-(armor?.defense?:0))
+  val taken=max(1,raw-player.wardPoints)
   val hp=max(0,player.health-taken)
-  player=wound(player.copy(health=hp),taken,s.turn)
+  player=wound(player.copy(health=hp,wardPoints=0),taken,s.turn)
   if(hp==0)player=player.copy(alive=false)
   val n=log(s.copy(player=player,enemy=enemy.copy(health=remaining),gameOver=hp==0),"Магия","«Искра» наносит "+dealt+" урона. Противник отвечает: "+taken+".")
   return ActionResult(n,if(hp==0)"Заклинание нанесло "+dealt+" урона, но ответный удар оказался смертельным." else "«Искра» наносит "+dealt+" урона. Получено "+taken+" урона.")
