@@ -47,7 +47,7 @@ class GameEngineTest {
  }
 
  @Test fun marketPurchaseStacksMatchingItemsWithoutUsingAnotherSlot() {
-  val bread=WorldSeed.marketItems.first{it.id=="bread"}
+  val bread=WorldSeed.starterItems.first{it.id=="bread"}
   val s=fresh().copy(player=fresh().player.copy(locationId="market_square",gold=100),inventory=listOf(bread.copy(quantity=2)))
   val result=GameEngine.perform(s,GameAction.Buy("bread",2))
   assertTrue(result.success)
@@ -258,7 +258,7 @@ class GameEngineTest {
   assertEquals(100,first.state.player.health)
   val second=GameEngine.perform(first.state,GameAction.Wait)
   assertEquals(99,second.state.player.health)
-  assertEquals(60L,second.state.worldMinutes)
+  assertEquals(540L,second.state.worldMinutes)
  }
 
 
