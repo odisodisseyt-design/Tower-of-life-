@@ -46,6 +46,12 @@ object GameEngine {
   }
  }
  private fun flag(s:GameState,k:String)=s.flags.any{it.key==k}
+ private fun fitsInventory(items:List<Item>):Boolean =
+  items.size<=20 && items.sumOf{it.weight*it.quantity}<=MAX_WEIGHT && items.sumOf{it.volume*it.quantity}<=MAX_VOLUME
+ private fun addToInventory(items:List<Item>,item:Item):List<Item> {
+  val existing=items.firstOrNull{it.id==item.id}
+  return if(existing==null)items+item else items.map{if(it.id==item.id)it.copy(quantity=it.quantity+item.quantity)else it}
+ }
  private fun train(p:Player,id:String,name:String):Player {
   val current=p.skills.firstOrNull{it.id==id}?:SkillProgress(id,name)
   val next=current.copy(uses=current.uses+1,experience=current.experience+10,rank=1+(current.experience+10)/100)
@@ -123,10 +129,9 @@ object GameEngine {
    } else null
    else->null
   } ?: return ActionResult(s,"Такого предмета здесь нет.",false)
-  val w=s.inventory.sumOf{it.weight*it.quantity}+item.weight*item.quantity
-  val v=s.inventory.sumOf{it.volume*it.quantity}+item.volume*item.quantity
-  if(s.inventory.size>=20||w>MAX_WEIGHT||v>MAX_VOLUME)return ActionResult(s,"Не хватает места: учитываются вес, объём и слоты.",false)
-  var n=s.copy(inventory=s.inventory+item)
+  val nextInventory=addToInventory(s.inventory,item)
+  if(!fitsInventory(nextInventory))return ActionResult(s,"Не хватает места: учитываются вес, объём и слоты.",false)
+  var n=s.copy(inventory=nextInventory)
   n=setFlag(n,if(id=="moon_mint")"herbs" else "collected_"+s.player.locationId)
   return ActionResult(log(n,"Получен предмет: "+item.name,item.description),"Получено: "+item.name+" ×"+item.quantity)
  }
@@ -162,9 +167,8 @@ object GameEngine {
   val cost=item.value*amount
   if(buy) {
    if(s.player.gold<cost)return ActionResult(s,"Недостаточно монет.",false)
-   val old=s.inventory.firstOrNull{it.id==id}
-   val inv=if(old==null)s.inventory+item.copy(quantity=amount)else s.inventory.map{if(it.id==id)it.copy(quantity=it.quantity+amount)else it}
-   if(inv.sumOf{it.weight*it.quantity}>MAX_WEIGHT||inv.sumOf{it.volume*it.quantity}>MAX_VOLUME)return ActionResult(s,"Покупка не помещается в инвентарь.",false)
+   val inv=addToInventory(s.inventory,item.copy(quantity=amount))
+   if(!fitsInventory(inv))return ActionResult(s,"Покупка не помещается в инвентарь: учитываются слоты, вес и объём.",false)
    return ActionResult(log(s.copy(player=s.player.copy(gold=s.player.gold-cost),inventory=inv),"Покупка",item.name+" ×"+amount),"Куплено: "+item.name+" ×"+amount)
   }
   val old=s.inventory.firstOrNull{it.id==id}?:return ActionResult(s,"У тебя нет такого предмета.",false)
@@ -181,7 +185,8 @@ object GameEngine {
   fun consume(items:List<Item>,id:String):List<Item> { val item=items.firstOrNull{it.id==id}?:return items;return if(item.quantity<=1)items-item else items.map{if(it.id==id)it.copy(quantity=it.quantity-1)else it} }
   val remaining=consume(consume(s.inventory,"cloth"),"moon_mint")
   val old=remaining.firstOrNull{it.id=="bandage"}
-  val inventory=if(old==null)remaining+WorldSeed.marketItems.first{it.id=="bandage"} else remaining.map{if(it.id=="bandage")it.copy(quantity=it.quantity+1)else it}
+  val inventory=addToInventory(remaining,WorldSeed.marketItems.first{it.id=="bandage"})
+  if(!fitsInventory(inventory))return ActionResult(s,"Для готового бинта не хватает места в инвентаре.",false)
   return ActionResult(log(s.copy(player=train(s.player,"crafting","Ремесло"),inventory=inventory),"Изготовлен бинт","Ты изготовил бинт из полотна и лунной мяты."),"Изготовлен бинт. Его можно использовать для восстановления здоровья.")
  }
  private fun attack(s:GameState,style:String):ActionResult {
