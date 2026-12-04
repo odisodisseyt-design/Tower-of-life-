@@ -222,6 +222,8 @@ object GameEngine {
  }
  private fun learnSpell(s:GameState,id:String):ActionResult {
   if(id!="arcane_bolt")return ActionResult(s,"Такого заклинания пока не существует.",false)
+  if(s.enemy!=null)return ActionResult(s,"Нельзя спокойно изучать руны во время боя.",false)
+  if(s.locations.firstOrNull{it.id==s.player.locationId}?.safe!=true)return ActionResult(s,"Изучать руны можно только в безопасном месте.",false)
   if(id in s.player.knownSpells)return ActionResult(s,"Это заклинание уже изучено.",false)
   val shard=s.inventory.firstOrNull{it.id=="rune_shard"}?:return ActionResult(s,"Для расшифровки формулы нужен рунический осколок.",false)
   val inventory=if(shard.quantity<=1)s.inventory-shard else s.inventory.map{if(it.id=="rune_shard")it.copy(quantity=it.quantity-1)else it}
@@ -314,13 +316,17 @@ object GameEngine {
   var exp=s.player.experience;var level=s.player.level;var points=s.player.unspentPoints
   while(exp>=level*100){exp-=level*100;level++;points+=2}
   if(level==s.player.level) return s.copy(player=s.player.copy(experience=exp))
-  val newMaxHealth=100+(level-1)*5
+  val newMaxHealth=100+(level-1)*5+(s.player.stats.vitality-5)*5
+  val levelGain=level-s.player.level
+  val newMaxMana=35+(level-1)*3+(s.player.stats.intelligence-5)*2+(s.player.stats.willpower-5)
   return s.copy(player=s.player.copy(
    level=level,
    experience=exp,
    unspentPoints=points,
    maxHealth=newMaxHealth,
-   health=min(newMaxHealth,s.player.health+5*(level-s.player.level))
+   health=min(newMaxHealth,s.player.health+5*levelGain),
+   maxMana=newMaxMana,
+   mana=min(newMaxMana,s.player.mana+3*levelGain)
   ))
  }
 }
