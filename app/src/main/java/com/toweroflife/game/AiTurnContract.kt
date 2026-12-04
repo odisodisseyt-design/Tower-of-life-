@@ -73,6 +73,8 @@ object AiTurnValidator {
         // This prevents invented attacks, arbitrary kills, and damage unrelated to player capabilities.
         if (proposal.playerHealthDelta < 0 || proposal.enemyHealthDelta != 0)
             return AiProposalResult.Rejected("ИИ не может самостоятельно менять здоровье. Урон и лечение рассчитывает игровой движок.")
+        if (proposal.npcConditions.isNotEmpty())
+            return AiProposalResult.Rejected("Состояния NPC изменяются только детерминированными событиями игрового движка.")
         if (proposal.goldDelta !in -MAX_GOLD_DELTA..MAX_GOLD_DELTA)
             return AiProposalResult.Rejected("Недопустимое изменение золота.")
         if (proposal.inventory.size > 12 || proposal.npcRelations.size > 12 || proposal.npcConditions.size > 12 ||
