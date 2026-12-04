@@ -193,8 +193,13 @@ object GameEngine {
   val p=s.player
   val weapon=s.inventory.firstOrNull{it.equipped&&it.category=="weapon"}
   val armor=s.inventory.firstOrNull{it.equipped&&it.category=="armor"}
-  val bonus=when(style){"heavy"->4;"quick"->-1;else->1}
-  val dealt=max(1,p.stats.strength+(weapon?.attack?:0)+bonus-e.defense)
+  val bonus=when(style) {
+   "heavy" -> 4 + p.stats.strength / 10
+   "quick" -> -1 + p.stats.agility / 5
+   else -> 1
+  }
+  val combatRank=(p.skills.firstOrNull{it.id=="combat"}?.rank?:1)-1
+  val dealt=max(1,p.stats.strength+(weapon?.attack?:0)+bonus+combatRank-e.defense)
   val remaining=e.health-dealt
   if(remaining<=0) {
    var n=s.copy(enemy=null,player=p.copy(experience=p.experience+e.exp,gold=p.gold+e.gold))
