@@ -260,6 +260,31 @@ class GameEngineTest {
   assertTrue(attacked.player.body.parts.any{it.condition<100})
  }
 
+ @Test fun perceptionImprovesExplorationSkillExperience() {
+  val base=fresh()
+  val ordinary=GameEngine.perform(base,GameAction.Move("ravenholm_gate")).state.player.skills.first{it.id=="exploration"}.experience
+  val perceptive=base.copy(player=base.player.copy(stats=base.player.stats.copy(perception=15)))
+  val enhanced=GameEngine.perform(perceptive,GameAction.Move("ravenholm_gate")).state.player.skills.first{it.id=="exploration"}.experience
+  assertTrue(enhanced>ordinary)
+ }
+
+ @Test fun socialSkillRankImprovesRelationshipGain() {
+  val base=fresh().copy(player=fresh().player.copy(locationId="ravenholm_gate"))
+  val novice=GameEngine.perform(base,GameAction.Talk("marek")).state.npcs.first{it.id=="marek"}.relation
+  val trained=base.copy(player=base.player.copy(skills=listOf(SkillProgress("social","Общение",rank=3))))
+  val expert=GameEngine.perform(trained,GameAction.Talk("marek")).state.npcs.first{it.id=="marek"}.relation
+  assertEquals(2,expert-novice)
+ }
+
+ @Test fun survivalSkillRankReducesHungerAndThirstGrowth() {
+  val base=fresh().copy(player=fresh().player.copy(locationId="ravenholm_gate",hunger=10,thirst=10))
+  val novice=GameEngine.perform(base,GameAction.Rest).state.player
+  val trained=base.copy(player=base.player.copy(skills=listOf(SkillProgress("survival","Выживание",rank=10))))
+  val expert=GameEngine.perform(trained,GameAction.Rest).state.player
+  assertTrue(expert.hunger<novice.hunger)
+  assertTrue(expert.thirst<novice.thirst)
+ }
+
  @Test fun talkingTrainsSocialSkill() {
   val s=fresh().copy(player=fresh().player.copy(locationId="ravenholm_gate"))
   val result=GameEngine.perform(s,GameAction.Talk("marek"))
