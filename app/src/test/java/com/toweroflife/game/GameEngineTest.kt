@@ -250,6 +250,14 @@ class GameEngineTest {
   assertTrue(resistant<ordinary)
  }
 
+ @Test fun allocatingVitalityIncreasesMaximumAndCurrentHealth() {
+  val injured=fresh().copy(player=fresh().player.copy(health=70,unspentPoints=1))
+  val upgraded=GameEngine.perform(injured,GameAction.Allocate("vitality")).state.player
+  assertEquals(105,upgraded.maxHealth)
+  assertEquals(75,upgraded.health)
+  assertEquals(0,upgraded.unspentPoints)
+ }
+
  @Test fun explorationAndCombatAdvanceRelevantSkillsAndTrackWounds() {
   val moved=GameEngine.perform(fresh(),GameAction.Move("ravenholm_gate")).state
   assertTrue(moved.player.skills.any{it.id=="exploration"&&it.uses==1})
