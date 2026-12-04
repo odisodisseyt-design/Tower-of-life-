@@ -37,6 +37,10 @@ object GameCommandParser {
                 matchesPhrase(q, it.name) || q.contains(it.id.lowercase())
             }
         return when {
+            q.contains("изуч") && (q.contains("искр") || q.contains("маг") || q.contains("заклин")) ->
+                ParsedCommand(GameAction.LearnSpell("arcane_bolt"))
+            (q.contains("заклин") || q.contains("магическ") || q.contains("искр")) && state.enemy != null ->
+                ParsedCommand(GameAction.CastSpell("arcane_bolt"))
             q.contains("атак") || q.contains("удар") || q.contains("напад") || q.contains("бью") || q.contains("рублю") || q.contains("колю") || q.contains("пинаю") ->
                 if (state.enemy != null) ParsedCommand(GameAction.Attack(
                     when { q.contains("сильн") || q.contains("тяж") -> "heavy"; q.contains("быстр") -> "quick"; else -> "careful" }
