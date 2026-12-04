@@ -73,7 +73,7 @@ object GameEngine {
   if(id !in here.exits) return ActionResult(s,"Отсюда нет такого пути.",false)
   if(flag(s,"ai_location_"+id+"_destroyed")) return ActionResult(s,"Этот путь ведёт к разрушенному месту. Прежнего прохода больше нет.",false)
   val to=s.locations.first{it.id==id}
-  var n=tick(s.copy(player=train(s.player.copy(locationId=id),"exploration","Исследование"),discovered=(s.discovered+id).distinct()),if(to.danger>0)20 else 10).state
+  var n=tick(s.copy(player=train(s.player.copy(locationId=id),"exploration","Исследование",10+s.player.stats.perception/2),discovered=(s.discovered+id).distinct()),if(to.danger>0)20 else 10).state
   var msg="Ты прибываешь: "+to.name+". "+to.description
   if(id=="road_ravenholm"&&!flag(n,"cart_clue")) { msg+="\n\nУ обочины заметны следы колёс и глубокие отпечатки когтей."; n=setFlag(n,"cart_clue") }
   if(id=="forest_edge"&&!flag(n,"herbs")) msg+="\n\nУ влажных корней растёт серебристая лунная мята. Её можно собрать."
@@ -98,7 +98,9 @@ object GameEngine {
   if(id=="sera") msg+="\n\n«На доске есть дело о пропавшей повозке. Начни со старой дороги»."
   if(id=="vessa") msg+="\n\n«Мне нужны три пучка лунной мяты. Она растёт у кромки леса»."
   if(id=="marek") msg+="\n\n«Не ходи в лес неподготовленным. Там видели падальщиков»."
-  val n=log(s.copy(player=train(s.player,"social","Общение"),npcs=s.npcs.map{if(it.id==id)it.copy(relation=(it.relation+1).coerceIn(-100,100))else it}),"Разговор: "+npc.name,msg)
+  val socialRank=s.player.skills.firstOrNull{it.id=="social"}?.rank?:1
+  val relationGain=1+(socialRank-1).coerceAtMost(4)
+  val n=log(s.copy(player=train(s.player,"social","Общение"),npcs=s.npcs.map{if(it.id==id)it.copy(relation=(it.relation+relationGain).coerceIn(-100,100))else it}),"Разговор: "+npc.name,msg)
   return ActionResult(n,msg)
  }
  private fun accept(s:GameState,id:String):ActionResult {
@@ -252,7 +254,10 @@ object GameEngine {
  }
  private fun tick(s:GameState,minutes:Int):ActionResult {
   val p=s.player
-  val h=(p.hunger+max(1,minutes/180)).coerceAtMost(100);val t=(p.thirst+max(1,minutes/90)).coerceAtMost(100);val f=(p.fatigue+max(1,minutes/(60+p.stats.willpower*2))).coerceAtMost(100)
+  val survivalRank=p.skills.firstOrNull{it.id=="survival"}?.rank?:1
+  val h=(p.hunger+max(1,minutes/(180+survivalRank*20))).coerceAtMost(100)
+  val t=(p.thirst+max(1,minutes/(90+survivalRank*10))).coerceAtMost(100)
+  val f=(p.fatigue+max(1,minutes/(60+p.stats.willpower*2))).coerceAtMost(100)
   val bleedingPerHour=p.body.injuries.filter{!it.treated}.sumOf{it.bleedingPerHour}
   val bleeding=(bleedingPerHour*(s.worldMinutes+minutes)/60-bleedingPerHour*s.worldMinutes/60).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
   val hp=if(h>=90||t>=90||f>=95)max(1,p.health-1-bleeding)else max(0,p.health-bleeding)
@@ -260,7 +265,7 @@ object GameEngine {
   val hour=((newTime/60)%24).toInt()
   val slot=when(hour){in 6..11->"morning";in 12..17->"afternoon";else->"evening"}
   val npcs=s.npcs.map { npc -> val destination=if(npc.status=="dead") null else npc.schedule[slot]; if(destination==null) npc else npc.copy(locationId=destination) }
-  val updatedPlayer=p.copy(hunger=h,thirst=t,fatigue=f,health=hp,alive=p.alive&&hp>0)
+  val updatedPlayer=train(p.copy(hunger=h,thirst=t,fatigue=f,health=hp,alive=p.alive&&hp>0),"survival","Выживание",(minutes/30).coerceAtLeast(1).coerceAtMost(10))
   return ActionResult(s.copy(player=updatedPlayer,worldMinutes=newTime,npcs=npcs,gameOver=s.gameOver||hp<=0),"Время прошло.")
  }
  private fun levelUp(s:GameState):GameState {
