@@ -26,6 +26,35 @@ class GameEngineTest {
   assertFalse(r.success)
   assertEquals(20,r.state.inventory.size)
  }
+ @Test fun pickingUpAnExistingStackUsesOneInventorySlot() {
+  val existing=Item("moon_mint","Лунная мята","Серебристая лекарственная трава.","material",weight=.05,volume=.04,quantity=2)
+  val s=fresh().copy(player=fresh().player.copy(locationId="forest_edge"),inventory=listOf(existing))
+  val result=GameEngine.perform(s,GameAction.Pickup("moon_mint"))
+  assertTrue(result.success)
+  assertEquals(1,result.state.inventory.size)
+  assertEquals(5,result.state.inventory.single().quantity)
+ }
+
+ @Test fun marketPurchaseCannotExceedInventorySlotLimit() {
+  val full=fresh().copy(
+   player=fresh().player.copy(locationId="market_square",gold=1000),
+   inventory=(1..20).map{Item("slot_"+it,"Предмет","Описание","material")}
+  )
+  val result=GameEngine.perform(full,GameAction.Buy("bread"))
+  assertFalse(result.success)
+  assertEquals(1000,result.state.player.gold)
+  assertEquals(20,result.state.inventory.size)
+ }
+
+ @Test fun marketPurchaseStacksMatchingItemsWithoutUsingAnotherSlot() {
+  val bread=WorldSeed.marketItems.first{it.id=="bread"}
+  val s=fresh().copy(player=fresh().player.copy(locationId="market_square",gold=100),inventory=listOf(bread.copy(quantity=2)))
+  val result=GameEngine.perform(s,GameAction.Buy("bread",2))
+  assertTrue(result.success)
+  assertEquals(1,result.state.inventory.size)
+  assertEquals(4,result.state.inventory.single().quantity)
+ }
+
  @Test fun forestEncounterUsesLocationSpecificCreature() {
   val s=GameState(player=Player(locationId="forest_edge"))
   val r=GameEngine.perform(s,GameAction.Move("deep_forest"))
