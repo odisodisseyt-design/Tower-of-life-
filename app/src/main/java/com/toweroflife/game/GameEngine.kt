@@ -184,7 +184,6 @@ object GameEngine {
   if((cloth?.quantity?:0)<1 || (herb?.quantity?:0)<1) return ActionResult(s,"Для бинта нужны полотно и лунная мята.",false)
   fun consume(items:List<Item>,id:String):List<Item> { val item=items.firstOrNull{it.id==id}?:return items;return if(item.quantity<=1)items-item else items.map{if(it.id==id)it.copy(quantity=it.quantity-1)else it} }
   val remaining=consume(consume(s.inventory,"cloth"),"moon_mint")
-  val old=remaining.firstOrNull{it.id=="bandage"}
   val inventory=addToInventory(remaining,WorldSeed.marketItems.first{it.id=="bandage"})
   if(!fitsInventory(inventory))return ActionResult(s,"Для готового бинта не хватает места в инвентаре.",false)
   return ActionResult(log(s.copy(player=train(s.player,"crafting","Ремесло"),inventory=inventory),"Изготовлен бинт","Ты изготовил бинт из полотна и лунной мяты."),"Изготовлен бинт. Его можно использовать для восстановления здоровья.")
@@ -250,7 +249,7 @@ object GameEngine {
   val p=s.player
   val h=(p.hunger+max(1,minutes/180)).coerceAtMost(100);val t=(p.thirst+max(1,minutes/90)).coerceAtMost(100);val f=(p.fatigue+max(1,minutes/60)).coerceAtMost(100)
   val bleedingPerHour=p.body.injuries.filter{!it.treated}.sumOf{it.bleedingPerHour}
-  val bleeding=bleedingPerHour*(s.worldMinutes+minutes)/60-bleedingPerHour*s.worldMinutes/60
+  val bleeding=(bleedingPerHour*(s.worldMinutes+minutes)/60-bleedingPerHour*s.worldMinutes/60).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
   val hp=if(h>=90||t>=90||f>=95)max(1,p.health-1-bleeding)else max(0,p.health-bleeding)
   val newTime=s.worldMinutes+minutes
   val hour=((newTime/60)%24).toInt()
