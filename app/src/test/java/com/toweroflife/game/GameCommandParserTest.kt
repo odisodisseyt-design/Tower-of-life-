@@ -54,6 +54,13 @@ class GameCommandParserTest {
         assertEquals(GameAction.Allocate("strength"), GameCommandParser.parse("Распределить очко в силу", s).action)
     }
 
+    @Test fun recognizesRuneStudyAndCastingCommands() {
+        val safe = state("ravenholm_gate")
+        assertEquals(GameAction.LearnSpell("arcane_bolt"), GameCommandParser.parse("Изучить искру", safe).action)
+        val combat = safe.copy(enemy = Enemy("wolf", "Волк", 20, 20, 5, 1, 5, 2))
+        assertEquals(GameAction.CastSpell("arcane_bolt"), GameCommandParser.parse("Применить искру", combat).action)
+    }
+
     @Test fun deadGameDoesNotParseNewActions() {
         val s = state().copy(gameOver = true)
         val parsed = GameCommandParser.parse("Пойду к воротам", s)
