@@ -310,6 +310,57 @@ class GameEngineTest {
  }
 
 
+ @Test fun runeShardUnlocksArcaneBoltAndIsConsumed() {
+  val shard=Item("rune_shard","Рунический осколок","Фрагмент руны.","material")
+  val state=fresh().copy(inventory=fresh().inventory+shard)
+  val learned=GameEngine.perform(state,GameAction.LearnSpell("arcane_bolt"))
+  assertTrue(learned.success)
+  assertTrue("arcane_bolt" in learned.state.player.knownSpells)
+  assertFalse(learned.state.inventory.any{it.id=="rune_shard"})
+  assertTrue(learned.state.player.skills.any{it.id=="magic"&&it.experience==25})
+ }
+
+ @Test fun arcaneBoltConsumesManaAndDealsDeterministicDamage() {
+  val state=fresh().copy(
+   player=fresh().player.copy(knownSpells=listOf("arcane_bolt"),mana=20),
+   enemy=Enemy("target","Цель",40,40,1,0,0,0)
+  )
+  val result=GameEngine.perform(state,GameAction.CastSpell("arcane_bolt"))
+  assertTrue(result.success)
+  assertEquals(27,result.state.enemy?.health)
+  assertEquals(12,result.state.player.mana)
+  assertEquals(1,result.state.player.skills.first{it.id=="magic"}.uses)
+ }
+
+ @Test fun unknownSpellCannotBeCastOrInvented() {
+  val state=fresh().copy(enemy=Enemy("target","Цель",40,40,1,0,0,0))
+  val result=GameEngine.perform(state,GameAction.CastSpell("meteor"))
+  assertFalse(result.success)
+  assertEquals(40,result.state.enemy?.health)
+  assertEquals(35,result.state.player.mana)
+ }
+
+ @Test fun insufficientManaDoesNotConsumeTurnOrChangeCombat() {
+  val state=fresh().copy(
+   player=fresh().player.copy(knownSpells=listOf("arcane_bolt"),mana=7),
+   enemy=Enemy("target","Цель",40,40,1,0,0,0)
+  )
+  val result=GameEngine.perform(state,GameAction.CastSpell("arcane_bolt"))
+  assertFalse(result.success)
+  assertEquals(40,result.state.enemy?.health)
+  assertEquals(7,result.state.player.mana)
+  assertEquals(0,result.state.turn)
+ }
+
+ @Test fun safeRestRestoresManaAndIntelligenceIncreasesManaCapacity() {
+  val state=fresh().copy(player=fresh().player.copy(locationId="ravenholm_gate",mana=0,unspentPoints=1))
+  val upgraded=GameEngine.perform(state,GameAction.Allocate("intelligence")).state.player
+  assertEquals(37,upgraded.maxMana)
+  val rested=GameEngine.perform(state.copy(player=upgraded.copy(mana=0)),GameAction.Rest).state.player
+  assertTrue(rested.mana>0)
+  assertTrue(rested.mana<=rested.maxMana)
+ }
+
  @Test fun oldSaveModelsHaveSafeDefaults() {
   val player=Player()
   assertEquals(6,player.body.parts.size)
