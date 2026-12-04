@@ -321,6 +321,7 @@ fun GameShell(storage:GameStorage,initial:GameState,export:(String)->Unit,openUr
       }
       Row(Modifier.fillMaxWidth().padding(top=10.dp,bottom=12.dp),horizontalArrangement=Arrangement.spacedBy(7.dp)) {
        Stat("УРОВЕНЬ",p.level.toString(),Modifier.weight(1f))
+       Stat("МАНА",p.mana.toString()+"/"+p.maxMana,Modifier.weight(1f))
        Stat("МОНЕТЫ",p.gold.toString(),Modifier.weight(1f))
        Stat("ОПЫТ",p.experience.toString()+"/"+(p.level*100),Modifier.weight(1f))
       }
@@ -350,6 +351,7 @@ fun GameShell(storage:GameStorage,initial:GameState,export:(String)->Unit,openUr
         Text("Состояние противника: "+enemy.health+"/"+enemy.maxHealth,color=Color(0xFFB8C5C0),fontSize=11.sp)
         GameButton("АТАКОВАТЬ"){act(GameAction.Attack())}
         GameButton("СИЛЬНЫЙ УДАР"){act(GameAction.Attack("heavy"))}
+        if("arcane_bolt" in p.knownSpells)GameButton("ИСКРА · 8 МАНЫ",enabled=p.mana>=8){act(GameAction.CastSpell("arcane_bolt"))}
         GameButton("ОТСТУПИТЬ"){act(GameAction.Flee)}
        }
       } else {
