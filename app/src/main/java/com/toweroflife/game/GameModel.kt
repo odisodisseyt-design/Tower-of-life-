@@ -17,7 +17,7 @@ data class Player(
     val id:String="player", val name:String="Путник", val gender:String="Не выбран", val age:Int=25,
     val appearance:String="", val biography:String="", val profession:String="", val className:String="Искатель",
     val level:Int=1, val experience:Int=0, val unspentPoints:Int=0, val stats:Stats=Stats(),
-    val skills:List<SkillProgress> = emptyList(), val knownSpells:List<String> = emptyList(), val body:BodyState = BodyState(),
+    val skills:List<SkillProgress> = emptyList(), val knownSpells:List<String> = emptyList(), val wardPoints:Int=0, val body:BodyState = BodyState(),
     val locationId:String="road_ravenholm", val health:Int=100, val maxHealth:Int=100,
     val hunger:Int=0, val thirst:Int=0, val fatigue:Int=0, val mana:Int=35, val maxMana:Int=35, val gold:Int=12, val alive:Boolean=true
 )
