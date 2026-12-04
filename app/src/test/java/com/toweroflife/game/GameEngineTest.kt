@@ -233,6 +233,23 @@ class GameEngineTest {
   assertEquals(6,upgraded.state.player.stats.strength)
   assertEquals(0,upgraded.state.player.unspentPoints)
  }
+ @Test fun intelligenceAcceleratesCraftingSkillExperience() {
+  val materials=listOf(Item("cloth","Полотно","Ткань","material"),Item("moon_mint","Лунная мята","Трава","material",quantity=2))
+  val base=fresh().copy(player=fresh().player.copy(locationId="forge"),inventory=materials)
+  val ordinary=GameEngine.perform(base,GameAction.Craft("bandage")).state.player.skills.first{it.id=="crafting"}.experience
+  val intelligent=base.copy(player=base.player.copy(stats=base.player.stats.copy(intelligence=15)))
+  val accelerated=GameEngine.perform(intelligent,GameAction.Craft("bandage")).state.player.skills.first{it.id=="crafting"}.experience
+  assertTrue(accelerated>ordinary)
+ }
+
+ @Test fun willpowerReducesFatigueAccumulationDuringLongRest() {
+  val base=fresh().copy(player=fresh().player.copy(locationId="ravenholm_gate",fatigue=70))
+  val ordinary=GameEngine.perform(base,GameAction.Rest).state.player.fatigue
+  val resolute=base.copy(player=base.player.copy(stats=base.player.stats.copy(willpower=20)))
+  val resistant=GameEngine.perform(resolute,GameAction.Rest).state.player.fatigue
+  assertTrue(resistant<ordinary)
+ }
+
  @Test fun explorationAndCombatAdvanceRelevantSkillsAndTrackWounds() {
   val moved=GameEngine.perform(fresh(),GameAction.Move("ravenholm_gate")).state
   assertTrue(moved.player.skills.any{it.id=="exploration"&&it.uses==1})
