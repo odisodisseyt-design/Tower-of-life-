@@ -26,6 +26,9 @@ class GameStorage(context:Context):SQLiteOpenHelper(context,"tower_of_life.db",n
   val player=root.getAsJsonObject("player")
   if(player!=null) {
    if(!player.has("skills")||player.get("skills").isJsonNull) player.add("skills",JsonParser.parseString("[]"))
+   if(!player.has("knownSpells")||player.get("knownSpells").isJsonNull) player.add("knownSpells",JsonParser.parseString("[]"))
+   if(!player.has("mana")||player.get("mana").isJsonNull) player.addProperty("mana",35)
+   if(!player.has("maxMana")||player.get("maxMana").isJsonNull) player.addProperty("maxMana",35)
    if(!player.has("body")||player.get("body").isJsonNull) player.add("body",JsonParser.parseString(gson.toJson(BodyState())))
   }
   return gson.fromJson(root,GameState::class.java)
