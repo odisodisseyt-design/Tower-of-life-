@@ -5,6 +5,21 @@ import org.junit.Test
 
 class GameEngineTest {
  private fun fresh():GameState=GameState(player=Player(),inventory=WorldSeed.starterItems)
+ @Test fun outsideWorkConsumesFourHoursAndPaysOnlyOncePerDay() {
+  val start=GameState(player=Player(locationId="earth_work",gold=10),locations=WorldSeed.locations,worldMinutes=480)
+  val first=GameEngine.perform(start,GameAction.WorkShift)
+  assertTrue(first.success)
+  assertEquals(70,first.state.player.gold)
+  assertEquals(720L,first.state.worldMinutes)
+  val second=GameEngine.perform(first.state,GameAction.WorkShift)
+  assertFalse(second.success)
+  assertEquals(70,second.state.player.gold)
+  assertEquals(720L,second.state.worldMinutes)
+ }
+ @Test fun workShiftCannotBePerformedAwayFromWorkplace() {
+  val start=GameState(player=Player(locationId="earth_street"),locations=WorldSeed.locations)
+  assertFalse(GameEngine.perform(start,GameAction.WorkShift).success)
+ }
  @Test fun playerStartsOutsideAndMustReachTheEntranceToEnterTower() {
   val outside=GameState(player=Player(locationId="earth_apartment"),locations=WorldSeed.locations,discovered=listOf("earth_apartment"))
   val denied=GameEngine.perform(outside,GameAction.EnterTower)
