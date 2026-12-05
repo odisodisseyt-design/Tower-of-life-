@@ -5,6 +5,29 @@ import org.junit.Test
 
 class GameEngineTest {
  private fun fresh():GameState=GameState(player=Player(),inventory=WorldSeed.starterItems)
+
+ @Test fun outsideWorldPublishesOneDeterministicBulletinAtDayRollover() {
+  val start=GameState(player=Player(locationId="earth_apartment"),locations=WorldSeed.locations,worldMinutes=480)
+  val initialNews=start.worldNews.size
+  var state=start
+  repeat(31) { state=GameEngine.perform(state,GameAction.Wait).state }
+  assertEquals(1410L,state.worldMinutes)
+  assertEquals(initialNews,state.worldNews.size)
+  state=GameEngine.perform(state,GameAction.Wait).state
+  assertEquals(1440L,state.worldMinutes)
+  assertEquals(initialNews+1,state.worldNews.size)
+  assertEquals("daily_perimeter_1",state.worldNews.last().id)
+  assertEquals("confirmed",state.worldNews.last().reliability)
+  state=GameEngine.perform(state,GameAction.Wait).state
+  assertEquals(initialNews+1,state.worldNews.size)
+ }
+
+ @Test fun outsideWorldNewsAdvancesWhilePlayerIsInsideTower() {
+  val start=GameState(player=Player(locationId="road_ravenholm"),locations=WorldSeed.locations,worldMinutes=1430)
+  val advanced=GameEngine.perform(start,GameAction.Wait).state
+  assertEquals("road_ravenholm",advanced.player.locationId)
+  assertEquals("daily_perimeter_1",advanced.worldNews.last().id)
+ }
  @Test fun outsideShopChecksMoneyAndStacksMatchingGoods() {
   val start=GameState(player=Player(locationId="earth_market",gold=100),locations=WorldSeed.locations)
   val bought=GameEngine.perform(start,GameAction.Buy("bottled_water",2))
