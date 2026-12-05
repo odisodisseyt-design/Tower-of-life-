@@ -490,3 +490,30 @@ class GameEngineTest {
  }
 
 }
+
+ @Test fun publicTransportToTowerChargesFareAndAdvancesSharedTime() {
+  val start=GameState(player=Player(locationId="earth_transport",gold=12),locations=WorldSeed.locations,worldMinutes=600)
+  val result=GameEngine.perform(start,GameAction.TravelToTower)
+  assertTrue(result.success)
+  assertEquals("earth_tower_entrance",result.state.player.locationId)
+  assertEquals(7,result.state.player.gold)
+  assertEquals(630L,result.state.worldMinutes)
+  assertTrue(result.state.discovered.contains("earth_tower_entrance"))
+ }
+
+ @Test fun publicTransportRejectsInsufficientFareWithoutChangingState() {
+  val start=GameState(player=Player(locationId="earth_transport",gold=4),locations=WorldSeed.locations,worldMinutes=600)
+  val result=GameEngine.perform(start,GameAction.TravelToTower)
+  assertFalse(result.success)
+  assertEquals(start.player.locationId,result.state.player.locationId)
+  assertEquals(4,result.state.player.gold)
+  assertEquals(600L,result.state.worldMinutes)
+ }
+
+ @Test fun publicTransportCannotBeUsedAwayFromTransportHub() {
+  val start=GameState(player=Player(locationId="earth_street",gold=20),locations=WorldSeed.locations)
+  val result=GameEngine.perform(start,GameAction.TravelToTower)
+  assertFalse(result.success)
+  assertEquals("earth_street",result.state.player.locationId)
+  assertEquals(20,result.state.player.gold)
+ }
