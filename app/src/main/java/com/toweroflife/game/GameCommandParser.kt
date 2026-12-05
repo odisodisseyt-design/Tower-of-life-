@@ -37,6 +37,13 @@ object GameCommandParser {
                 matchesPhrase(q, it.name) || q.contains(it.id.lowercase())
             }
         return when {
+            q.contains("войти в башню") || q.contains("войти в портал") ->
+                if(state.player.locationId=="earth_tower_entrance") ParsedCommand(GameAction.EnterTower)
+                else ParsedCommand(response="Сначала нужно добраться до внешнего входа в Башню.")
+            q.contains("выйти из башни") || q.contains("покинуть башню") ->
+                if(state.player.locationId=="tower_exit") ParsedCommand(GameAction.ExitTower)
+                else ParsedCommand(response="Выход доступен только из специальной безопасной зоны Башни.")
+
             q.contains("изуч") && (q.contains("щит") || q.contains("защит")) ->
                 ParsedCommand(GameAction.LearnSpell("arcane_ward"))
             q.contains("изуч") && (q.contains("леч") || q.contains("исцел") || q.contains("цел")) ->
