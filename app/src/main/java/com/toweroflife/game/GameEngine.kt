@@ -7,6 +7,7 @@ sealed class GameAction {
  data class Move(val id:String):GameAction()
  data object EnterTower:GameAction()
  data object ExitTower:GameAction()
+ data object WorkShift:GameAction()
  data class Talk(val id:String):GameAction()
  data class AcceptQuest(val id:String):GameAction()
  data class CompleteQuest(val id:String):GameAction()
@@ -35,6 +36,7 @@ object GameEngine {
    is GameAction.Move -> move(s,a.id)
    GameAction.EnterTower -> enterTower(s)
    GameAction.ExitTower -> exitTower(s)
+   GameAction.WorkShift -> workShift(s)
    is GameAction.Talk -> talk(s,a.id)
    is GameAction.AcceptQuest -> accept(s,a.id)
    is GameAction.CompleteQuest -> complete(s,a.id)
@@ -100,6 +102,17 @@ object GameEngine {
   val n=tick(s.copy(player=s.player.copy(locationId=destination.id),discovered=(s.discovered+destination.id).distinct()),10).state
   val message="Ты покидаешь Башню и возвращаешься во внешний мир: "+destination.name+". Время снаружи не остановилось."
   return ActionResult(log(n,"Возвращение во внешний мир",message),message)
+ }
+ private fun workShift(s:GameState):ActionResult {
+  if(s.player.locationId!="earth_work") return ActionResult(s,"Работать можно только на своём рабочем месте.",false)
+  val day=s.worldMinutes/1440
+  val key="work_day_"+day
+  if(flag(s,key)) return ActionResult(s,"Сегодня ты уже отработал смену. Следующая возможность будет после нового игрового дня.",false)
+  val paid=60+(s.player.stats.intelligence-5).coerceAtLeast(0)*2
+  val after=tick(s,240).state
+  val earned=after.copy(player=after.player.copy(gold=after.player.gold+paid),flags=after.flags+WorldFlag(key,"1"))
+  val message="Рабочая смена окончена. За четыре часа ты получил "+paid+" денежных единиц. Деньги добавлены к твоим средствам."
+  return ActionResult(log(earned,"Рабочая смена",message),message)
  }
  private fun move(s:GameState,id:String):ActionResult {
   if(s.enemy!=null) return ActionResult(s,"Сначала нужно разобраться с противником или отступить.",false)
