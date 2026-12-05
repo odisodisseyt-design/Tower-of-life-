@@ -384,7 +384,21 @@ object GameEngine {
   val slot=when(hour){in 6..11->"morning";in 12..17->"afternoon";else->"evening"}
   val npcs=s.npcs.map { npc -> val destination=if(npc.status=="dead") null else npc.schedule[slot]; if(destination==null) npc else npc.copy(locationId=destination) }
   val updatedPlayer=train(p.copy(hunger=h,thirst=t,fatigue=f,health=hp,alive=p.alive&&hp>0),"survival","Выживание",(minutes/30).coerceAtLeast(1).coerceAtMost(10))
-  return ActionResult(s.copy(player=updatedPlayer,worldMinutes=newTime,npcs=npcs,gameOver=s.gameOver||hp<=0),"Время прошло.")
+  // The outside world keeps moving while the player is away in the Tower.
+  // Publish one deterministic bulletin when a new in-game day begins.
+  val newDay=newTime/1440
+  val oldDay=s.worldMinutes/1440
+  val bulletin=if(newDay>oldDay && !s.flags.any{it.key=="world_news_day_"+newDay}) {
+   val daily=when((newDay-1)%3) {
+    0 -> WorldBulletin("daily_perimeter_$newDay","Периметр вокруг Башни расширен","Городские службы сообщили о дополнительной проверке транспорта и багажа возле входа. Ограничения относятся только к внешнему периметру; сведения о новых правилах внутри Башни не подтверждены.","Городская служба безопасности","confirmed")
+    1 -> WorldBulletin("daily_interviews_$newDay","Журналисты ищут вернувшихся из Башни","Несколько редакций объявили сбор свидетельств людей, покинувших Башню. Публикации очевидцев могут противоречить друг другу и требуют проверки.","Городские СМИ","confirmed")
+    else -> WorldBulletin("daily_materials_$newDay","Слухи о новой партии материалов","В торговых каналах обсуждают поступление неизвестных материалов, якобы вынесенных из Башни. Происхождение и свойства товара не подтверждены.","Непроверенные торговые объявления","rumor")
+   }
+   daily
+  } else null
+  val news=if(bulletin==null)s.worldNews else (s.worldNews+bulletin).takeLast(20)
+  val flags=if(bulletin==null)s.flags else s.flags+WorldFlag("world_news_day_"+newDay,"1")
+  return ActionResult(s.copy(player=updatedPlayer,worldMinutes=newTime,npcs=npcs,worldNews=news,flags=flags,gameOver=s.gameOver||hp<=0),"Время прошло.")
  }
  private fun levelUp(s:GameState):GameState {
   var exp=s.player.experience;var level=s.player.level;var points=s.player.unspentPoints
