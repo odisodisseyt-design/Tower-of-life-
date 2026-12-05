@@ -14,6 +14,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import kotlinx.coroutines.flow.collect
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.ui.platform.LocalContext
@@ -59,6 +60,9 @@ fun GameShell(storage:GameStorage,initial:GameState,export:(String)->Unit,openUr
  var aiDetectionStatus by remember { mutableStateOf("Вставь ключ: приложение определит провайдера, если формат ключа это позволяет.") }
  var aiBusy by remember { mutableStateOf(false) }
  var aiNarrating by remember { mutableStateOf(false) }
+ var aiStreamingText by remember { mutableStateOf("") }
+ var followJournal by remember { mutableStateOf(true) }
+ val journalScrollState=rememberScrollState()
  var aiNarrationError by remember { mutableStateOf("") }
  var activeConversationNpcId by remember { mutableStateOf<String?>(null) }
  var conversationHistory by remember { mutableStateOf<List<String>>(emptyList()) }
@@ -144,9 +148,11 @@ fun GameShell(storage:GameStorage,initial:GameState,export:(String)->Unit,openUr
  ) {
   if(!aiProvider.hasApiKey() || aiModel.isBlank() || aiEndpoint.isBlank()) return
   aiNarrating=true
+  aiStreamingText=""
+  followJournal=true
   coroutineScope.launch {
    val result=withContext(Dispatchers.IO) {
-    aiProvider.narrate(AiProviderSettings(aiEndpoint.trim(),aiModel.trim()),targetState,playerAction,verifiedOutcome,npcId,history)
+    aiProvider.narrate(AiProviderSettings(aiEndpoint.trim(),aiModel.trim()),targetState,playerAction,verifiedOutcome,npcId,history) { chunk -> aiStreamingText += chunk }
    }
    if(result is AiNarrationResult.Success) {
     aiNarrationError=""
@@ -188,6 +194,7 @@ fun GameShell(storage:GameStorage,initial:GameState,export:(String)->Unit,openUr
     aiNarrationError=result.reason+" Ход не выполнен: проверь подключение и повтори действие."
    }
    aiNarrating=false
+   aiStreamingText=""
   }
  }
  fun act(action:GameAction,rawInput:String?=null) {
@@ -253,7 +260,7 @@ fun GameShell(storage:GameStorage,initial:GameState,export:(String)->Unit,openUr
     Text("ПЕРВЫЙ ЭТАЖ · "+state.locations.firstOrNull{it.id==state.player.locationId}?.name.orEmpty(),color=Color(0xFF9EADBE),fontSize=10.sp)
    }
   }
-  Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(if(tab=="home")0.dp else 16.dp)) {
+  Column(Modifier.weight(1f).verticalScroll(journalScrollState).padding(if(tab=="home")0.dp else 16.dp)) {
    when(tab) {
     "create" -> {
      Text("ПЕРЕД ПОРОГОМ",color=Color(0xFFE2BD78),fontSize=11.sp,letterSpacing=2.sp)
