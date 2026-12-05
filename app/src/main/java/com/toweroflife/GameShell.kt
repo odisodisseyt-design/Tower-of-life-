@@ -251,7 +251,7 @@ fun GameShell(storage:GameStorage,initial:GameState,export:(String)->Unit,openUr
    act(parsed.action,raw)
    return
   }
-  if(parsed.response!=null && parsed.response!="") {
+  if(parsed.response!=null && parsed.response.isNotBlank() && !parsed.response.startsWith("Я пока не понял действие.")) {
    notice=parsed.response
    return
   }
