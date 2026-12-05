@@ -32,12 +32,13 @@ data class Faction(val id:String,val name:String,val description:String,val play
 data class Quest(val id:String,val title:String,val description:String,val giverId:String,val status:String="available",val objective:String,val rewardGold:Int,val rewardExp:Int)
 data class Enemy(val id:String,val name:String,val health:Int,val maxHealth:Int,val attack:Int,val defense:Int,val exp:Int,val gold:Int,val lootItemId:String?=null,val remains:String="")
 data class JournalEntry(val id:String,val title:String,val text:String,val timestamp:Long)
+data class WorldBulletin(val id:String,val title:String,val text:String,val source:String,val reliability:String="confirmed")
 data class WorldFlag(val key:String,val value:String)
 data class GameState(
     val saveId:String="main", val player:Player=Player(), val inventory:List<Item> = emptyList(),
     val locations:List<Location> = WorldSeed.locations, val npcs:List<Npc> = WorldSeed.npcs,
     val quests:List<Quest> = WorldSeed.quests, val factions:List<Faction> = WorldSeed.factions, val journal:List<JournalEntry> = emptyList(),
-    val flags:List<WorldFlag> = emptyList(), val discovered:List<String> = listOf("road_ravenholm"),
+    val flags:List<WorldFlag> = emptyList(), val discovered:List<String> = listOf("road_ravenholm"), val worldNews:List<WorldBulletin> = WorldSeed.outsideNews,
     val enemy:Enemy?=null, val turn:Long=0, val worldMinutes:Long=480, val gameOver:Boolean=false
 )
 object WorldSeed {
@@ -70,6 +71,12 @@ object WorldSeed {
         Item("identity_card","Документы","Документы, удостоверяющие личность героя.","misc",weight=.05,volume=.02,value=0),
         Item("wallet","Кошелёк","Кошелёк с банковскими картами и наличными.","misc",weight=.1,volume=.05,value=0),
         Item("casual_clothes","Повседневная одежда","Обычная одежда, в которой герой пришёл к Башне.","misc",weight=1.2,volume=1.5,value=0)
+    )
+    val outsideNews=listOf(
+        WorldBulletin("perimeter","Контроль доступа","Вокруг городского входа в Башню действует временный периметр. Посетителей направляют через контрольный пункт; доступ может меняться по распоряжению служб.","Городская служба безопасности","confirmed"),
+        WorldBulletin("commission","Комиссия собирает свидетельства","Специалисты опрашивают вернувшихся и сопоставляют их рассказы. Подтверждённых сведений о верхних этажах по-прежнему недостаточно.","Официальный пресс-релиз","confirmed"),
+        WorldBulletin("materials","Необычные материалы на рынке","В сети появляются объявления о продаже материалов неизвестного происхождения. Подлинность большинства предложений пока не проверена.","Мониторинг объявлений","rumor"),
+        WorldBulletin("routes","Карта безопасных маршрутов","Анонимные каналы обещают готовые безопасные маршруты внутри Башни. Ни один официальный источник не подтвердил достоверность этих карт.","Непроверенные публикации","rumor")
     )
     val npcs=listOf(
         Npc("marek","Марек","Старший стражник","ravenholm_gate","Седой ветеран с выцветшим плащом.","«Стой. Не припоминаю тебя. Откуда пришёл?»", schedule=mapOf("morning" to "ravenholm_gate","afternoon" to "ravenholm_gate","evening" to "ravenholm_gate"),factionId="arden_guard"),
