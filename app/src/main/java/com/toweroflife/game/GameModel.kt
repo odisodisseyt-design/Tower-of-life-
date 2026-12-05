@@ -83,13 +83,19 @@ object WorldSeed {
         Npc("oren","Отец Орен","Жрец","temple","Пожилой служитель с тихим голосом и добрыми глазами.","«Башня испытывает не только силу. Иногда важнее то, что человек несёт внутри». ",schedule=mapOf("morning" to "temple","afternoon" to "temple","evening" to "temple"),factionId="independent"),
         Npc("elara","Элара","Городской писарь","administration","Молодая женщина с аккуратно собранными волосами и стопкой бумаг.","«Если хочешь, чтобы город тебя признал, придётся начать с записи». ",schedule=mapOf("morning" to "administration","afternoon" to "administration","evening" to "inn"),factionId="arden_guard"),
         Npc("hald","Хальд","Капитан гарнизона","barracks","Высокий мужчина с выправкой ветерана и тяжёлым взглядом.","«В городе порядок держится не сам по себе. Чем могу помочь?». ",schedule=mapOf("morning" to "barracks","afternoon" to "barracks","evening" to "barracks"),factionId="arden_guard"),
-        Npc("mira","Мира","Лекарь","healer_house","Опытная целительница, привыкшая работать быстро и без лишних вопросов.","«Сначала осмотр. Потом решим, насколько всё плохо». ",schedule=mapOf("morning" to "healer_house","afternoon" to "healer_house","evening" to "inn"),factionId="independent")
+        Npc("mira","Мира","Лекарь","healer_house","Опытная целительница, привыкшая работать быстро и без лишних вопросов.","«Сначала осмотр. Потом решим, насколько всё плохо». ",schedule=mapOf("morning" to "healer_house","afternoon" to "healer_house","evening" to "inn"),factionId="independent"),
+        Npc("irina_earth","Ирина","Продавец магазина","earth_market","Работница небольшого продуктового магазина. Следит за новостями о Башне, но сама туда идти не собирается.","«Вода и еда — пожалуйста. А вот насчёт Башни лучше спроси у тех, кто там уже был».",schedule=mapOf("morning" to "earth_market","afternoon" to "earth_market","evening" to "earth_market"),factionId="earth_retail"),
+        Npc("pavel_earth","Павел","Руководитель смены","earth_work","Невысокий мужчина с планшетом и привычкой смотреть на часы. Для него Башня пока лишь причина постоянных опозданий сотрудников.","«Если пришёл работать — переодевайся. Четыре часа минимум».",schedule=mapOf("morning" to "earth_work","afternoon" to "earth_work","evening" to "earth_work"),factionId="earth_employer"),
+        Npc("alina_earth","Алина","Журналистка","earth_tower_entrance","Молодая журналистка с микрофоном и камерой. Собирает свидетельства очевидцев, но отделяет проверенные факты от слухов.","«Вы собираетесь войти? Тогда запомните: официально никто не знает, что находится наверху».",schedule=mapOf("morning" to "earth_tower_entrance","afternoon" to "earth_tower_entrance","evening" to "earth_tower_entrance"),factionId="earth_press")
     )
     val factions=listOf(
         Faction("arden_guard","Гарнизон Ардена","Стража Равенхольма поддерживает порядок и защищает дорогу."),
         Faction("seekers_guild","Гильдия искателей","Организация исследователей, охотников и наёмных проводников."),
         Faction("merchants","Торговый круг","Купцы и владельцы лавок, заинтересованные в безопасности маршрутов."),
-        Faction("craftsmen","Ремесленная артель","Кузнецы, алхимики и мастера города.")
+        Faction("craftsmen","Ремесленная артель","Кузнецы, алхимики и мастера города."),
+        Faction("earth_retail","Розничная торговля","Небольшие магазины и торговые точки района."),
+        Faction("earth_employer","Работодатель","Обычное место работы героя и его коллеги."),
+        Faction("earth_press","Городские СМИ","Журналисты, собирающие и проверяющие сведения о Башне.")
     )
     val quests=listOf(
         Quest("cart","Пропавшая повозка","Выясни, что случилось с торговой повозкой на старой дороге.","sera",objective="cart",rewardGold=18,rewardExp=35),
@@ -101,6 +107,12 @@ object WorldSeed {
         Item("cloak","Дорожный плащ","Плотный плащ от ветра и дождя.","armor",weight=.8,volume=1.1,value=5,defense=1),
         Item("bread","Ржаной хлеб","Плотный хлеб, утоляющий голод.","food",weight=.3,volume=.25,value=2,edible=true,quantity=2),
         Item("water","Фляга воды","Фляга чистой воды.","drink",weight=.7,volume=.6,value=2,edible=true)
+    )
+    val outsideMarketItems=listOf(
+        Item("sandwich","Сэндвич","Готовая еда из магазина. Утоляет голод.","food",weight=.25,volume=.2,value=8,edible=true),
+        Item("bottled_water","Бутылка воды","Пол-литра питьевой воды в пластиковой бутылке.","drink",weight=.55,volume=.55,value=5,edible=true),
+        Item("power_bank","Внешний аккумулятор","Компактный аккумулятор для смартфона.","tool",weight=.25,volume=.15,value=25),
+        Item("first_aid_kit","Аптечка","Небольшая аптечка первой помощи.","medical",weight=.4,volume=.3,value=35,healing=12)
     )
     val marketItems=listOf(
         Item("cloth","Полотно","Кусок чистой ткани для перевязок.","material",weight=.2,volume=.2,value=4),
