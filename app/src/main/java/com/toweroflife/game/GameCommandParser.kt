@@ -40,6 +40,11 @@ object GameCommandParser {
             (q.contains("работ") || q.contains("смен")) && state.player.locationId=="earth_work" ->
                 ParsedCommand(GameAction.WorkShift)
 
+            (q.contains("транспорт") || q.contains("автобус") || q.contains("метро") ||
+                q.contains("поехать к башне") || q.contains("до входа в башню")) &&
+                state.player.locationId=="earth_transport" ->
+                ParsedCommand(GameAction.TravelToTower)
+
             q.contains("войти в башню") || q.contains("войти в портал") ->
                 if(state.player.locationId=="earth_tower_entrance") ParsedCommand(GameAction.EnterTower)
                 else ParsedCommand(response="Сначала нужно добраться до внешнего входа в Башню.")
