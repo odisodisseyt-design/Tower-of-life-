@@ -9,9 +9,9 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Release tag to publish (for example v0.5.2)"
+        description: "Release tag to publish (for example v0.5.3)"
         required: true
-        default: "v0.5.2"
+        default: "v0.5.3"
 
 permissions:
   contents: write
@@ -21,7 +21,7 @@ jobs:
     if: >-
       github.event_name != 'push' ||
       startsWith(github.ref, 'refs/tags/') ||
-      github.event.head_commit.message == 'Release v0.5.2'
+      github.event.head_commit.message == 'Release v0.5.3'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -56,7 +56,7 @@ jobs:
           elif [[ "${GITHUB_REF}" == refs/tags/* ]]; then
             echo "tag=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
           else
-            echo "tag=v0.5.2" >> "$GITHUB_OUTPUT"
+            echo "tag=v0.5.3" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Publish GitHub Release with APK
