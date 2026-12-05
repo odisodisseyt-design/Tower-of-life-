@@ -468,7 +468,7 @@ fun GameShell(storage:GameStorage,initial:GameState,export:(String)->Unit,openUr
        if(item.equipped)Text("ЭКИПИРОВАНО",color=Color(0xFF8DAE91),fontSize=10.sp)
        if(item.category=="weapon"||item.category=="armor")GameButton("ЭКИПИРОВАТЬ"){act(GameAction.Equip(item.id))}
        if(item.edible||item.healing>0)GameButton("ИСПОЛЬЗОВАТЬ"){act(GameAction.Use(item.id))}
-       if(state.player.locationId=="market_square")GameButton("ПРОДАТЬ"){act(GameAction.Sell(item.id))}
+       if(state.player.locationId=="market_square"||state.player.locationId=="earth_market")GameButton("ПРОДАТЬ"){act(GameAction.Sell(item.id))}
       }
      }
      if(state.player.locationId=="forge"||state.player.locationId=="inn")GameButton("ИЗГОТОВИТЬ БИНТ"){act(GameAction.Craft("bandage"))}
