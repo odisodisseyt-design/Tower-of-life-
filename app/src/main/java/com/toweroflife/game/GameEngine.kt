@@ -210,9 +210,11 @@ object GameEngine {
   return ActionResult(log(s.copy(inventory=inv),"Экипировка", "Экипировано: "+i.name),"Экипировано: "+i.name)
  }
  private fun trade(s:GameState,id:String,amount:Int,buy:Boolean):ActionResult {
-  if(s.player.locationId!="market_square")return ActionResult(s,"Торговать можно только на рынке.",false)
+  val outsideShop=s.player.locationId=="earth_market"
+  if(s.player.locationId!="market_square" && !outsideShop)return ActionResult(s,"Торговать можно только в подходящей торговой точке.",false)
   if(amount !in 1..10)return ActionResult(s,"Количество должно быть от 1 до 10.",false)
-  val item=(WorldSeed.starterItems+WorldSeed.marketItems).firstOrNull{it.id==id}?:return ActionResult(s,"Товар не найден.",false)
+  val catalogue=if(outsideShop)WorldSeed.outsideMarketItems else WorldSeed.starterItems+WorldSeed.marketItems
+  val item=(catalogue+s.inventory).firstOrNull{it.id==id}?:return ActionResult(s,"Товар не найден.",false)
   val cost=item.value*amount
   if(buy) {
    if(s.player.gold<cost)return ActionResult(s,"Недостаточно монет.",false)
