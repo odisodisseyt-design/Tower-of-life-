@@ -7,7 +7,7 @@ class AiProviderCatalogTest {
     @Test fun extractsNarrativeIncrementallyFromStructuredJson() {
         assertEquals(null, extractNarrativePrefix("""{"outcome":"success"}"""))
         assertEquals("Первые", extractNarrativePrefix("""{"narrative":"Первые"""))
-        assertEquals("Первые\nстроки", extractNarrativePrefix("""{"narrative":"Первые\\nстроки","outcome":"success"}"""))
+        assertEquals("Первые\nстроки", extractNarrativePrefix("""{"narrative":"Первые\nстроки","outcome":"success"}"""))
         assertEquals("Он сказал: \"да\"", extractNarrativePrefix("""{"narrative":"Он сказал: \"да\""}"""))
         assertEquals("Привет", extractNarrativePrefix("""{"narrative":"Привет","outcome":"success"}"""))
     }
