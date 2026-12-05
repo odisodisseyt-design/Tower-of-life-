@@ -5,6 +5,25 @@ import org.junit.Test
 
 class GameEngineTest {
  private fun fresh():GameState=GameState(player=Player(),inventory=WorldSeed.starterItems)
+ @Test fun playerStartsOutsideAndMustReachTheEntranceToEnterTower() {
+  val outside=GameState(player=Player(locationId="earth_apartment"),locations=WorldSeed.locations,discovered=listOf("earth_apartment"))
+  val denied=GameEngine.perform(outside,GameAction.EnterTower)
+  assertFalse(denied.success)
+  val atEntrance=GameEngine.perform(outside,GameAction.Move("earth_street"))
+  val atGate=GameEngine.perform(atEntrance.state,GameAction.Move("earth_tower_entrance"))
+  val entered=GameEngine.perform(atGate.state,GameAction.EnterTower)
+  assertTrue(entered.success)
+  assertEquals("road_ravenholm",entered.state.player.locationId)
+  assertTrue(entered.state.flags.any{it.key=="tower_entered" && it.value=="1"})
+ }
+ @Test fun TowerCanOnlyBeLeftFromItsDedicatedSafeBufferZone() {
+  val unsafe=GameState(player=Player(locationId="road_ravenholm"),locations=WorldSeed.locations)
+  assertFalse(GameEngine.perform(unsafe,GameAction.ExitTower).success)
+  val atExit=unsafe.copy(player=unsafe.player.copy(locationId="tower_exit"),flags=listOf(WorldFlag("outside_return_location","earth_tower_entrance")))
+  val exited=GameEngine.perform(atExit,GameAction.ExitTower)
+  assertTrue(exited.success)
+  assertEquals("earth_tower_entrance",exited.state.player.locationId)
+ }
  @Test fun movementRequiresConnectedExit() {
   val s=fresh()
   val denied=GameEngine.perform(s,GameAction.Move("old_ruins"))
