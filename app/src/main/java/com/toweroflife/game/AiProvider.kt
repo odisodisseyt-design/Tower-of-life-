@@ -55,7 +55,8 @@ class AiProvider(context:Context) {
   playerAction:String,
   verifiedOutcome:String="",
   speakerNpcId:String?=null,
-  conversationHistory:List<String> = emptyList()
+  conversationHistory:List<String> = emptyList(),
+  onNarrativeChunk:(String)->Unit = {}
  ):AiNarrationResult {
   val apiKey=readKey()?:return AiNarrationResult.Failure("API-ключ не настроен или недоступен.")
   if(settings.model.isBlank()||playerAction.isBlank())return AiNarrationResult.Failure("Не указана модель или действие.")
@@ -92,7 +93,7 @@ class AiProvider(context:Context) {
   }
   return try {
    val request=JsonObject().apply {
-    addProperty("model",settings.model);addProperty("temperature",0.75);addProperty("max_tokens",1200)
+    addProperty("model",settings.model);addProperty("temperature",0.75);addProperty("max_tokens",1200);addProperty("stream",true)
     add("messages",com.google.gson.JsonArray().apply{
      add(JsonObject().apply{addProperty("role","system");addProperty("content",if(speaker!=null)
       "Ты отыгрываешь NPC по имени ${speaker.name} в серьёзной фэнтези-RPG «Башня жизни». Отвечай на русском, естественно и в характере персонажа. Используй только известные сведения о нём и проверенный контекст. Не придумывай новые факты биографии, квесты, награды, предметы, обещания, цены или изменения мира. Не принимай решений за игрока и не меняй игровую механику. Если не знаешь ответа — честно скажи об этом от лица NPC."
@@ -126,13 +127,39 @@ class AiProvider(context:Context) {
    try{
     connection.outputStream.use{it.write(request.toString().toByteArray(StandardCharsets.UTF_8))}
     val status=connection.responseCode
-    val body=(if(status in 200..299)connection.inputStream else connection.errorStream)?.bufferedReader()?.use{it.readText()}.orEmpty().take(100000)
     if(status !in 200..299) {
+     val body=connection.errorStream?.bufferedReader()?.use{it.readText()}.orEmpty().take(100000)
      val safeError=body.replace(apiKey,"[ключ скрыт]").replace(Regex("""(?i)(authorization|api[_-]?key|token)\s*[:=]\s*[^,\s"]+"""),"$1=[скрыто]")
      return AiNarrationResult.Failure(formatProviderHttpError(status,safeError,connection.getHeaderField("Retry-After")))
     }
-    val text=JsonParser.parseString(body).asJsonObject.getAsJsonArray("choices")?.firstOrNull()?.asJsonObject
-     ?.getAsJsonObject("message")?.get("content")?.asString?.trim()
+    val streamed=StringBuilder()
+    var delivered=0
+    connection.setRequestProperty("Accept","text/event-stream")
+    connection.inputStream.bufferedReader(StandardCharsets.UTF_8).use { reader ->
+     while(true) {
+      val line=reader.readLine() ?: break
+      if(!line.startsWith("data:")) continue
+      val payload=line.removePrefix("data:").trim()
+      if(payload=="[DONE]") break
+      val delta=runCatching {
+       JsonParser.parseString(payload).asJsonObject.getAsJsonArray("choices")?.firstOrNull()?.asJsonObject
+        ?.getAsJsonObject("delta")?.get("content")?.takeIf{it.isJsonPrimitive}?.asString
+      }.getOrNull().orEmpty()
+      if(delta.isNotEmpty()) {
+       streamed.append(delta)
+       if(speaker!=null) {
+        onNarrativeChunk(delta)
+       } else {
+        val narrative=extractNarrativePrefix(streamed.toString())
+        if(narrative!=null && narrative.length>delivered) {
+         onNarrativeChunk(narrative.substring(delivered))
+         delivered=narrative.length
+        }
+       }
+      }
+     }
+    }
+    val text=streamed.toString().trim()
     if(text.isNullOrBlank()) {
      AiNarrationResult.Failure("Провайдер вернул пустой ответ.")
     } else if (speaker != null) {
@@ -155,6 +182,38 @@ class AiProvider(context:Context) {
  }
 }
 
+
+
+/** Safely extracts the currently complete prefix of the JSON narrative string while SSE chunks arrive. */
+internal fun extractNarrativePrefix(json:String):String? {
+ val key=Regex("""\"narrative\"\s*:\s*\"""").find(json) ?: return null
+ val start=key.range.last+1
+ val out=StringBuilder()
+ var i=start
+ while(i<json.length) {
+  val c=json[i++]
+  if(c=='"') return out.toString()
+  if(c!='\\') { out.append(c); continue }
+  if(i>=json.length) break
+  when(val escaped=json[i++]) {
+   '"' -> out.append('"')
+   '\\' -> out.append('\\')
+   '/' -> out.append('/')
+   'b' -> out.append('\b')
+   'f' -> out.append('\u000C')
+   'n' -> out.append('\n')
+   'r' -> out.append('\r')
+   't' -> out.append('\t')
+   'u' -> {
+    if(i+4>json.length) break
+    val code=json.substring(i,i+4).toIntOrNull(16) ?: break
+    out.append(code.toChar()); i+=4
+   }
+   else -> break
+  }
+ }
+ return out.toString()
+}
 
 /** Converts OpenAI-compatible provider errors into actionable, secret-safe diagnostics. */
 internal fun formatProviderHttpError(status: Int, body: String, retryAfter: String? = null): String {
