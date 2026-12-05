@@ -78,6 +78,7 @@ class AiProvider(context:Context) {
    append("\nЗолото: ").append(state.player.gold).append(".\nИнвентарь: ").append(state.inventory.joinToString { it.name + " x" + it.quantity })
    append("\nФлаги состояния: ").append(state.flags.joinToString { it.key + "=" + it.value })
    append("\nЗадания: ").append(state.quests.joinToString { it.title + " [" + it.status + "]" })
+   append("\nНовости внешнего мира (confirmed — подтверждено; rumor — слух): ").append(state.worldNews.joinToString { "["+it.reliability+"] "+it.title+" — "+it.text+" Источник: "+it.source })
    append("\nNPC рядом: ").append(state.npcs.filter { it.locationId == state.player.locationId }.joinToString { it.name + " — " + it.role + "; состояние: " + (it.status ?: "здоров") + "; отношение: " + it.relation + "; " + it.description })
    append("\nВсе известные NPC (ID, локация, состояние): ").append(state.npcs.joinToString { it.id + " — " + it.name + " @ " + it.locationId + " [" + (it.status ?: "здоров") + "]" })
    append("\nРазрушенные места: ").append(state.flags.filter { it.key.startsWith("ai_location_") && it.key.endsWith("_destroyed") && it.value == "1" }.joinToString { it.key.removePrefix("ai_location_").removeSuffix("_destroyed") })
