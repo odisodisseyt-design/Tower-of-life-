@@ -7,6 +7,16 @@ class GameCommandParserTest {
     private fun state(location: String = "road_ravenholm") =
         GameState(player = Player(locationId = location), inventory = WorldSeed.starterItems)
 
+    @Test fun recognizesModernWorldEntryExitAndWorkCommands() {
+        val outside = state("earth_tower_entrance")
+        assertEquals(GameAction.EnterTower, GameCommandParser.parse("Войти в Башню", outside).action)
+        assertNull(GameCommandParser.parse("Войти в Башню", state("earth_street")).action)
+        val buffer = state("tower_exit")
+        assertEquals(GameAction.ExitTower, GameCommandParser.parse("Выйти из Башни", buffer).action)
+        assertEquals(GameAction.WorkShift, GameCommandParser.parse("Отработать смену", state("earth_work")).action)
+        assertNull(GameCommandParser.parse("Отработать смену", state("earth_street")).action)
+    }
+
     @Test fun recognizesConnectedDestinationAndDoesNotInventRoutes() {
         val s = state()
         assertEquals(GameAction.Move("ravenholm_gate"), GameCommandParser.parse("Пойду к воротам", s).action)
