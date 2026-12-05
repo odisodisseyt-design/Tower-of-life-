@@ -122,7 +122,7 @@ class AiProvider(context:Context) {
    }
    val connection=(URL(settings.endpoint).openConnection() as HttpURLConnection).apply{
     requestMethod="POST";instanceFollowRedirects=false;connectTimeout=settings.timeoutMillis.coerceIn(3000,60000);readTimeout=settings.timeoutMillis.coerceIn(3000,60000)
-    doOutput=true;setRequestProperty("Authorization","Bearer $apiKey");setRequestProperty("Content-Type","application/json; charset=utf-8")
+    doOutput=true;setRequestProperty("Authorization","Bearer $apiKey");setRequestProperty("Content-Type","application/json; charset=utf-8");setRequestProperty("Accept","text/event-stream")
    }
    try{
     connection.outputStream.use{it.write(request.toString().toByteArray(StandardCharsets.UTF_8))}
@@ -134,7 +134,6 @@ class AiProvider(context:Context) {
     }
     val streamed=StringBuilder()
     var delivered=0
-    connection.setRequestProperty("Accept","text/event-stream")
     connection.inputStream.bufferedReader(StandardCharsets.UTF_8).use { reader ->
      while(true) {
       val line=reader.readLine() ?: break
