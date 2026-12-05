@@ -37,6 +37,9 @@ object GameCommandParser {
                 matchesPhrase(q, it.name) || q.contains(it.id.lowercase())
             }
         return when {
+            (q.contains("работ") || q.contains("смен")) && state.player.locationId=="earth_work" ->
+                ParsedCommand(GameAction.WorkShift)
+
             q.contains("войти в башню") || q.contains("войти в портал") ->
                 if(state.player.locationId=="earth_tower_entrance") ParsedCommand(GameAction.EnterTower)
                 else ParsedCommand(response="Сначала нужно добраться до внешнего входа в Башню.")
