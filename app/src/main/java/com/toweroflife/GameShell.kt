@@ -122,6 +122,8 @@ fun GameShell(storage:GameStorage,initial:GameState,export:(String)->Unit,openUr
  fun rememberActiveSave(id:String) { context.getSharedPreferences("tower_save",0).edit().putString("last_slot",id).apply() }
  fun actionDescription(action:GameAction):String = when(action) {
   is GameAction.Move -> "Перейти в "+(state.locations.firstOrNull{it.id==action.id}?.name?:action.id)
+  GameAction.EnterTower -> "Войти в Башню"
+  GameAction.ExitTower -> "Покинуть Башню"
   is GameAction.Talk -> "Поговорить с "+(state.npcs.firstOrNull{it.id==action.id}?.name?:action.id)
   is GameAction.Attack -> "Атаковать противника"
   is GameAction.LearnSpell -> "Изучить заклинание"
@@ -256,8 +258,8 @@ fun GameShell(storage:GameStorage,initial:GameState,export:(String)->Unit,openUr
  Column(Modifier.fillMaxSize().background(Color(0xFF0B1018))) {
   if(tab!="create" && tab!="home") {
    Column(Modifier.fillMaxWidth().background(Color(0xFF111B20)).padding(horizontal=18.dp, vertical=13.dp)) {
-    Text("БАШНЯ · ЭЙДАР",color=Color(0xFFE2BD78),fontWeight=FontWeight.Black,letterSpacing=2.sp)
-    Text("ПЕРВЫЙ ЭТАЖ · "+state.locations.firstOrNull{it.id==state.player.locationId}?.name.orEmpty(),color=Color(0xFF9EADBE),fontSize=10.sp)
+    Text(if(state.player.locationId.startsWith("earth_"))"ВНЕШНИЙ МИР · ЗЕМЛЯ" else "БАШНЯ · ЭЙДАР",color=Color(0xFFE2BD78),fontWeight=FontWeight.Black,letterSpacing=2.sp)
+    Text(state.locations.firstOrNull{it.id==state.player.locationId}?.name.orEmpty(),color=Color(0xFF9EADBE),fontSize=10.sp)
    }
   }
   Column(Modifier.weight(1f).verticalScroll(journalScrollState).padding(if(tab=="home")0.dp else 16.dp)) {
@@ -277,12 +279,12 @@ fun GameShell(storage:GameStorage,initial:GameState,export:(String)->Unit,openUr
       Text("Начальный класс",color=Color(0xFFE2BD78),fontWeight=FontWeight.Bold)
       listOf("Искатель","Боец","Следопыт","Ремесленник","Ученик рун","Целитель").chunked(2).forEach { row->Row { row.forEach { Choice(it,clazz==it){clazz=it} } } }
       Spacer(Modifier.height(12.dp))
-      GameButton("ПЕРЕСТУПИТЬ ПОРОГ",enabled=name.isNotBlank()&&(age.toIntOrNull()?:0) in 16..90) {
-       state=GameState(saveId=saveId,player=Player(name=name.trim(),gender=gender,age=age.toIntOrNull()?:25,appearance=appearance,biography=bio,profession=profession,className=clazz),inventory=WorldSeed.starterItems,flags=listOf(WorldFlag("character_created","1")),journal=listOf(JournalEntry("start","Система активирована","Ты переступаешь порог Башни и оказываешься на первом этаже — в мире Эйдар. Впереди видны стены Равенхольма. Слева темнеет лес. На дороге — следы свежей повозки.",System.currentTimeMillis())))
+      GameButton("НАЧАТЬ СВОЮ ИСТОРИЮ",enabled=name.isNotBlank()&&(age.toIntOrNull()?:0) in 16..90) {
+       state=GameState(saveId=saveId,player=Player(name=name.trim(),gender=gender,age=age.toIntOrNull()?:25,appearance=appearance,biography=bio,profession=profession,className=clazz,locationId="earth_apartment"),inventory=WorldSeed.outsideStarterItems,discovered=listOf("earth_apartment"),flags=listOf(WorldFlag("character_created","1")),journal=listOf(JournalEntry("start","Обычная жизнь","Ты начинаешь не в Башне, а в собственной съёмной квартире. За окном — современный город, где люди продолжают жить обычной жизнью, хотя появление Башни уже изменило новости, разговоры и планы тысяч людей. Сегодня ты можешь заняться своими делами или отправиться к одному из входов.",System.currentTimeMillis())))
        storage.save(state,state.player.name);rememberActiveSave(state.saveId);notice="Система активирована.";tab="home"
       }
      }
-     Text("Никакого предварительного испытания. Старт сразу на Эйдаре.",color=Color(0xFF9EADBE),fontSize=12.sp)
+     Text("Сначала — обычный мир. В Башню ты войдёшь самостоятельно, когда будешь готов.",color=Color(0xFF9EADBE),fontSize=12.sp)
     }
     "home" -> {
      val p=state.player
@@ -307,10 +309,10 @@ fun GameShell(storage:GameStorage,initial:GameState,export:(String)->Unit,openUr
       }
       Row(Modifier.align(Alignment.TopStart).fillMaxWidth().padding(horizontal=20.dp, vertical=18.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) {
        Column {
-        Text("ᛟ  БАШНЯ",color=Color(0xFFE7D1AC),fontWeight=FontWeight.Black,letterSpacing=3.sp,fontSize=15.sp)
+        Text(if(p.locationId.startsWith("earth_"))"⌂  ВНЕШНИЙ МИР" else "ᛟ  БАШНЯ",color=Color(0xFFE7D1AC),fontWeight=FontWeight.Black,letterSpacing=3.sp,fontSize=15.sp)
         Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) {
-         Text("ЭЙДАР · ПЕРВЫЙ ЭТАЖ",color=Color(0xFFD4B989),fontSize=9.sp,letterSpacing=1.2.sp)
-         Text("01 / 100",color=Color(0xFFD4B989),fontSize=9.sp,letterSpacing=1.2.sp)
+         Text(if(p.locationId.startsWith("earth_"))"СОВРЕМЕННАЯ ЗЕМЛЯ" else "ЭЙДАР · ПЕРВЫЙ ЭТАЖ",color=Color(0xFFD4B989),fontSize=9.sp,letterSpacing=1.2.sp)
+         if(!p.locationId.startsWith("earth_")) Text("01 / 100",color=Color(0xFFD4B989),fontSize=9.sp,letterSpacing=1.2.sp)
         }
        }
        TextButton(onClick={tab="journal"},contentPadding=PaddingValues(horizontal=10.dp,vertical=5.dp)) {
@@ -320,7 +322,7 @@ fun GameShell(storage:GameStorage,initial:GameState,export:(String)->Unit,openUr
       Column(Modifier.align(Alignment.BottomStart).padding(start=22.dp,end=22.dp,bottom=20.dp)) {
        Text(loc?.region?.uppercase()?: "НЕИЗВЕДАННЫЕ ЗЕМЛИ",color=Color(0xFFE2C99E),fontSize=9.sp,letterSpacing=2.sp,fontWeight=FontWeight.Bold)
        Text(loc?.name?: "Эйдар",color=Color(0xFFF3EEE3),fontSize=32.sp,fontWeight=FontWeight.Medium,lineHeight=36.sp)
-       Text("ДЕНЬ ПЕРВЫЙ  ·  $time",color=Color(0xFFD5C6A8),fontSize=9.sp,letterSpacing=1.5.sp)
+       Text((if(p.locationId.startsWith("earth_"))"ДЕНЬ ПЕРВЫЙ" else "ДЕНЬ ПЕРВЫЙ")+"  ·  $time",color=Color(0xFFD5C6A8),fontSize=9.sp,letterSpacing=1.5.sp)
       }
      }
      Column(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color(0xFF142125),Color(0xFF0B1216)))).padding(horizontal=17.dp, vertical=16.dp)) {
@@ -379,7 +381,7 @@ fun GameShell(storage:GameStorage,initial:GameState,export:(String)->Unit,openUr
      }
     }
     "map" -> {
-     Text("КАРТА ЭЙДАРА",color=Color(0xFFE2BD78),fontSize=11.sp,letterSpacing=2.sp)
+     Text(if(state.player.locationId.startsWith("earth_"))"КАРТА ВНЕШНЕГО МИРА" else "КАРТА ЭЙДАРА",color=Color(0xFFE2BD78),fontSize=11.sp,letterSpacing=2.sp)
      Text("Известные места",color=Color(0xFFF0E8D8),fontSize=28.sp,fontWeight=FontWeight.Bold)
      val loc=state.locations.firstOrNull{it.id==state.player.locationId}
      GameCard{Text("ТЫ ЗДЕСЬ: "+(loc?.name?:""),color=Color(0xFFE2BD78),fontWeight=FontWeight.Bold)}
