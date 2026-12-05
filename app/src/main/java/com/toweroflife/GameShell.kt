@@ -150,6 +150,7 @@ fun GameShell(storage:GameStorage,initial:GameState,export:(String)->Unit,openUr
   history:List<String> = emptyList()
  ) {
   if(!aiProvider.hasApiKey() || aiModel.isBlank() || aiEndpoint.isBlank()) return
+  tab="home"
   aiNarrating=true
   aiStreamingText=""
   followJournal=true
@@ -244,14 +245,15 @@ fun GameShell(storage:GameStorage,initial:GameState,export:(String)->Unit,openUr
     "Игрок продолжает разговор с "+(npc?.name?:"NPC")+". Это живая ролевая беседа. Учитывай характер и историю.",speakerId,history)
    return
   }
-  // Explicit combat intents use deterministic engine rules; other free-form actions remain open-ended.
-  if(state.enemy!=null) {
-   val parsed=GameCommandParser.parse(raw,state)
-   val combatAction=parsed.action
-   if(combatAction!=null && (combatAction is GameAction.Attack || combatAction==GameAction.Flee)) {
-    act(combatAction,raw)
-    return
-   }
+  // Deterministic known commands are handled by the engine before free-form narration.
+  val parsed=GameCommandParser.parse(raw,state)
+  if(parsed.action!=null) {
+   act(parsed.action,raw)
+   return
+  }
+  if(parsed.response!=null && parsed.response!="") {
+   notice=parsed.response
+   return
   }
   requestAiNarration(state,raw,
    "Свободный ход игрока. Самостоятельно интерпретируй намерение, окружение и правдоподобные последствия в рамках известного мира. Не требуй формулировок из меню и не отвечай списком поддерживаемых команд.")
