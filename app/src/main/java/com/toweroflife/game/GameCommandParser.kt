@@ -32,7 +32,7 @@ object GameCommandParser {
         val quest = state.quests.firstOrNull {
             matchesPhrase(q, it.title) || q.contains(it.id.lowercase())
         }
-        val item = (state.inventory + WorldSeed.starterItems + WorldSeed.marketItems)
+        val item = (state.inventory + WorldSeed.starterItems + WorldSeed.marketItems + WorldSeed.outsideMarketItems)
             .distinctBy { it.id }.firstOrNull {
                 matchesPhrase(q, it.name) || q.contains(it.id.lowercase())
             }
