@@ -15,6 +15,8 @@ class GameCommandParserTest {
         assertEquals(GameAction.ExitTower, GameCommandParser.parse("Выйти из Башни", buffer).action)
         assertEquals(GameAction.WorkShift, GameCommandParser.parse("Отработать смену", state("earth_work")).action)
         assertNull(GameCommandParser.parse("Отработать смену", state("earth_street")).action)
+        assertEquals(GameAction.TravelToTower, GameCommandParser.parse("Поехать к Башне", state("earth_transport")).action)
+        assertNull(GameCommandParser.parse("Поехать к Башне", state("earth_street")).action)
     }
 
     @Test fun recognizesConnectedDestinationAndDoesNotInventRoutes() {
