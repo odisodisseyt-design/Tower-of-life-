@@ -43,7 +43,8 @@ data class GameState(
 object WorldSeed {
     val locations=listOf(
         Location("road_ravenholm","Старая дорога","Окрестности Равенхольма","Каменная дорога между холмами. В грязи видны следы повозки и глубокие отпечатки когтей.",listOf("ravenholm_gate","forest_edge","old_quarry"),1),
-        Location("ravenholm_gate","Ворота Равенхольма","Империя Арден","Каменные стены приграничного города. Стража внимательно следит за незнакомцами.",listOf("road_ravenholm","market_square","guild_hall"),0,true),
+        Location("ravenholm_gate","Ворота Равенхольма","Империя Арден","Каменные стены приграничного города. Стража внимательно следит за незнакомцами.",listOf("road_ravenholm","market_square","guild_hall","tower_exit"),0,true),
+        Location("tower_exit","Зона выхода","Порог Башни","Защищённая буферная площадка у выхода. Здесь можно покинуть Башню и вернуться во внешний мир.",listOf("ravenholm_gate"),0,true),
         Location("market_square","Рыночная площадь","Равенхольм","Шумный рынок. Пахнет хлебом, дымом и пряностями.",listOf("ravenholm_gate","inn","forge","apothecary","temple","healer_house")),
         Location("inn","Таверна «Медный ворон»","Равенхольм","Низкие балки потемнели от дыма. Здесь можно поесть, отдохнуть и услышать слухи.",listOf("market_square"),0,true),
         Location("guild_hall","Гильдия искателей","Равенхольм","Доска объявлений, карты окрестностей и столы для переговоров.",listOf("ravenholm_gate"),0,true),
@@ -56,7 +57,19 @@ object WorldSeed {
         Location("forest_edge","Кромка приграничного леса","Окрестности","Под кронами сумрачно даже днём. Между деревьями кто-то движется.",listOf("road_ravenholm","deep_forest"),2),
         Location("deep_forest","Приграничный лес","Астерион","Старые деревья стоят так тесно, что почти скрывают небо.",listOf("forest_edge","old_ruins"),3),
         Location("old_quarry","Заброшенный карьер","Окрестности","В отвесных стенах видны старые выработки и следы недавнего лагеря.",listOf("road_ravenholm","old_ruins"),2),
-        Location("old_ruins","Старые руины","Окрестности","Обломки древних стен покрыты знаками, которых нет на современных картах.",listOf("deep_forest","old_quarry"),4)
+        Location("old_ruins","Старые руины","Окрестности","Обломки древних стен покрыты знаками, которых нет на современных картах.",listOf("deep_forest","old_quarry"),4),
+        Location("earth_apartment","Съёмная квартира","Земля · современный мир","Небольшая съёмная квартира. За окном шумит обычный город. На столе лежат документы, телефон и ключи.",listOf("earth_street"),0,true),
+        Location("earth_street","Городская улица","Земля · современный мир","Обычная городская улица: транспорт, прохожие, магазины и рекламные экраны. На остановке обсуждают новости о Башне.",listOf("earth_apartment","earth_market","earth_work","earth_transport","earth_tower_entrance"),0,true),
+        Location("earth_market","Магазин у дома","Земля · современный мир","Небольшой продуктовый магазин. Здесь можно купить еду и воду перед поездкой.",listOf("earth_street"),0,true),
+        Location("earth_work","Рабочее место","Земля · современный мир","Офис, где проходит обычная часть жизни героя. Здесь можно будет выполнять работу и получать оплату.",listOf("earth_street"),0,true),
+        Location("earth_transport","Транспортный узел","Земля · современный мир","Остановка и станция городского транспорта. Отсюда расходятся маршруты по городу.",listOf("earth_street"),0,true),
+        Location("earth_tower_entrance","Вход в Башню","Земля · современный мир","Огромная аномальная конструкция возвышается над ограждённой площадью. Сотрудники служб контролируют доступ, вокруг дежурят журналисты и искатели.",listOf("earth_street"),0,true)
+    )
+    val outsideStarterItems=listOf(
+        Item("smartphone","Смартфон","Личный телефон с доступом к обычной связи и новостям.","tool",weight=.2,volume=.08,value=0),
+        Item("identity_card","Документы","Документы, удостоверяющие личность героя.","misc",weight=.05,volume=.02,value=0),
+        Item("wallet","Кошелёк","Кошелёк с банковскими картами и наличными.","misc",weight=.1,volume=.05,value=0),
+        Item("casual_clothes","Повседневная одежда","Обычная одежда, в которой герой пришёл к Башне.","misc",weight=1.2,volume=1.5,value=0)
     )
     val npcs=listOf(
         Npc("marek","Марек","Старший стражник","ravenholm_gate","Седой ветеран с выцветшим плащом.","«Стой. Не припоминаю тебя. Откуда пришёл?»", schedule=mapOf("morning" to "ravenholm_gate","afternoon" to "ravenholm_gate","evening" to "ravenholm_gate"),factionId="arden_guard"),
