@@ -214,7 +214,7 @@ object GameEngine {
   if(s.player.locationId!="market_square" && !outsideShop)return ActionResult(s,"Торговать можно только в подходящей торговой точке.",false)
   if(amount !in 1..10)return ActionResult(s,"Количество должно быть от 1 до 10.",false)
   val catalogue=if(outsideShop)WorldSeed.outsideMarketItems else WorldSeed.starterItems+WorldSeed.marketItems
-  val item=(catalogue+s.inventory).firstOrNull{it.id==id}?:return ActionResult(s,"Товар не найден.",false)
+  val item=(if(buy)catalogue else catalogue+s.inventory).firstOrNull{it.id==id}?:return ActionResult(s,"Товар не найден.",false)
   val cost=item.value*amount
   if(buy) {
    if(s.player.gold<cost)return ActionResult(s,"Недостаточно монет.",false)
