@@ -352,8 +352,9 @@ fun GameShell(storage:GameStorage,initial:GameState,export:(String)->Unit,openUr
        Text("СОБЕСЕДНИК: "+(state.npcs.firstOrNull{it.id==activeConversationNpcId}?.name?:"NPC"),color=Color(0xFFD9BD8F),fontSize=10.sp,letterSpacing=1.sp)
        TextButton(onClick={activeConversationNpcId=null;conversationHistory=emptyList();notice="Ты завершаешь разговор."}) { Text("ЗАВЕРШИТЬ РАЗГОВОР",color=Color(0xFFBDA77F),fontSize=10.sp) }
       }
-      if(p.locationId.startsWith("earth_")) GameCard {
+      GameCard {
        Text("НОВОСТИ ВНЕШНЕГО МИРА",color=Color(0xFFE2BD78),fontWeight=FontWeight.Bold,letterSpacing=1.sp)
+       if(state.worldNews.isEmpty()) Text("Пока нет новых сообщений.",color=Color(0xFF9EADBE),fontSize=12.sp)
        state.worldNews.take(4).forEach { bulletin ->
         Text(bulletin.title,color=Color(0xFFF0E8D8),fontWeight=FontWeight.SemiBold,modifier=Modifier.padding(top=9.dp))
         Text(bulletin.text,color=Color(0xFF9EADBE),fontSize=12.sp,lineHeight=17.sp)
@@ -365,6 +366,7 @@ fun GameShell(storage:GameStorage,initial:GameState,export:(String)->Unit,openUr
        OutlinedButton(onClick={command="осмотреться";sendCommand()},shape=RoundedCornerShape(18.dp),border=androidx.compose.foundation.BorderStroke(1.dp,Color(0x66D5BD96)),contentPadding=PaddingValues(horizontal=12.dp,vertical=5.dp)) { Text("Осмотреться",color=Color(0xFFD9C8A8),fontSize=10.sp) }
        val nearbyNpc=state.npcs.firstOrNull{it.locationId==p.locationId}
        if(nearbyNpc!=null) OutlinedButton(onClick={act(GameAction.Talk(nearbyNpc.id))},shape=RoundedCornerShape(18.dp),border=androidx.compose.foundation.BorderStroke(1.dp,Color(0x66D5BD96)),contentPadding=PaddingValues(horizontal=12.dp,vertical=5.dp)) { Text("Поговорить · "+nearbyNpc.name,color=Color(0xFFD9C8A8),fontSize=10.sp) }
+       if(p.locationId=="earth_transport") OutlinedButton(onClick={act(GameAction.TravelToTower)},shape=RoundedCornerShape(18.dp),border=androidx.compose.foundation.BorderStroke(1.dp,Color(0x66D5BD96)),contentPadding=PaddingValues(horizontal=12.dp,vertical=5.dp)) { Text("До входа · 5",color=Color(0xFFD9C8A8),fontSize=10.sp) }
       }
       if(state.enemy!=null) {
        val enemy=state.enemy!!
