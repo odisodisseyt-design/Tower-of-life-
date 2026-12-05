@@ -4,6 +4,14 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class AiProviderCatalogTest {
+    @Test fun extractsNarrativeIncrementallyFromStructuredJson() {
+        assertEquals(null, extractNarrativePrefix("""{"outcome":"success"}"""))
+        assertEquals("Первые", extractNarrativePrefix("""{"narrative":"Первые"""))
+        assertEquals("Первые\nстроки", extractNarrativePrefix("""{"narrative":"Первые\\nстроки","outcome":"success"}"""))
+        assertEquals("Он сказал: \"да\"", extractNarrativePrefix("""{"narrative":"Он сказал: \\"да\\""}"""))
+        assertEquals("Привет", extractNarrativePrefix("""{"narrative":"Привет","outcome":"success"}"""))
+    }
+
     @Test fun detectsProvidersOnlyFromDistinctivePrefixes() {
         assertEquals("openrouter", AiProviderCatalog.detect("sk-or-v1-example")?.id)
         assertEquals("groq", AiProviderCatalog.detect("gsk_example")?.id)
