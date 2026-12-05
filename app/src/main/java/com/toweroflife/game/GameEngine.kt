@@ -8,6 +8,7 @@ sealed class GameAction {
  data object EnterTower:GameAction()
  data object ExitTower:GameAction()
  data object WorkShift:GameAction()
+ data object TravelToTower:GameAction()
  data class Talk(val id:String):GameAction()
  data class AcceptQuest(val id:String):GameAction()
  data class CompleteQuest(val id:String):GameAction()
@@ -37,6 +38,7 @@ object GameEngine {
    GameAction.EnterTower -> enterTower(s)
    GameAction.ExitTower -> exitTower(s)
    GameAction.WorkShift -> workShift(s)
+   GameAction.TravelToTower -> travelToTower(s)
    is GameAction.Talk -> talk(s,a.id)
    is GameAction.AcceptQuest -> accept(s,a.id)
    is GameAction.CompleteQuest -> complete(s,a.id)
@@ -113,6 +115,17 @@ object GameEngine {
   val earned=after.copy(player=after.player.copy(gold=after.player.gold+paid),flags=after.flags+WorldFlag(key,"1"))
   val message="Рабочая смена окончена. За четыре часа ты получил "+paid+" денежных единиц. Деньги добавлены к твоим средствам."
   return ActionResult(log(earned,"Рабочая смена",message),message)
+ }
+ private fun travelToTower(s:GameState):ActionResult {
+  if(s.player.locationId!="earth_transport") return ActionResult(s,"До входа в Башню можно доехать только с городского транспортного узла.",false)
+  val fare=5
+  if(s.player.gold<fare) return ActionResult(s,"Для поездки до входа в Башню нужно ${fare} денежных единиц. Денег недостаточно.",false)
+  val destination=s.locations.firstOrNull{it.id=="earth_tower_entrance"}
+   ?: return ActionResult(s,"Маршрут до входа в Башню сейчас недоступен. Деньги не списаны.",false)
+  val paid=s.copy(player=s.player.copy(locationId=destination.id,gold=s.player.gold-fare),discovered=(s.discovered+destination.id).distinct())
+  val arrived=tick(paid,30).state
+  val message="Ты оплачиваешь проезд (${fare} денежных единиц) и через полчаса прибываешь ко входу в Башню."
+  return ActionResult(log(arrived,"Поездка к Башне",message),message)
  }
  private fun move(s:GameState,id:String):ActionResult {
   if(s.enemy!=null) return ActionResult(s,"Сначала нужно разобраться с противником или отступить.",false)
