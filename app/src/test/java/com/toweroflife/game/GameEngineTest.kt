@@ -5,6 +5,17 @@ import org.junit.Test
 
 class GameEngineTest {
  private fun fresh():GameState=GameState(player=Player(),inventory=WorldSeed.starterItems)
+ @Test fun outsideShopChecksMoneyAndStacksMatchingGoods() {
+  val start=GameState(player=Player(locationId="earth_market",gold=100),locations=WorldSeed.locations)
+  val bought=GameEngine.perform(start,GameAction.Buy("bottled_water",2))
+  assertTrue(bought.success)
+  assertEquals(90,bought.state.player.gold)
+  assertEquals(2,bought.state.inventory.single{it.id=="bottled_water"}.quantity)
+  val poor=start.copy(player=start.player.copy(gold=2))
+  val denied=GameEngine.perform(poor,GameAction.Buy("sandwich"))
+  assertFalse(denied.success)
+  assertEquals(2,denied.state.player.gold)
+ }
  @Test fun outsideWorkConsumesFourHoursAndPaysOnlyOncePerDay() {
   val start=GameState(player=Player(locationId="earth_work",gold=10),locations=WorldSeed.locations,worldMinutes=480)
   val first=GameEngine.perform(start,GameAction.WorkShift)
