@@ -31,6 +31,14 @@ class GameStorage(context:Context):SQLiteOpenHelper(context,"tower_of_life.db",n
    if(!player.has("maxMana")||player.get("maxMana").isJsonNull) player.addProperty("maxMana",35)
    if(!player.has("body")||player.get("body").isJsonNull) player.add("body",JsonParser.parseString(gson.toJson(BodyState())))
   }
+  val savedLocations=if(root.has("locations") && root.get("locations").isJsonArray)
+   runCatching { gson.fromJson<List<Location>>(root.getAsJsonArray("locations"), object:com.google.gson.reflect.TypeToken<List<Location>>(){}.type) }.getOrNull().orEmpty()
+   else emptyList()
+  val mergedLocations=WorldSeed.locations.map { seed ->
+   val saved=savedLocations.firstOrNull{it.id==seed.id}
+   if(saved==null) seed else saved.copy(exits=(saved.exits+seed.exits).distinct())
+  } + savedLocations.filter { old -> WorldSeed.locations.none{it.id==old.id} }
+  root.add("locations",JsonParser.parseString(gson.toJson(mergedLocations)))
   return gson.fromJson(root,GameState::class.java)
  }
  fun load(id:String):GameState? = readableDatabase.rawQuery("SELECT payload FROM saves WHERE slot_id=?",arrayOf(id)).use { c ->
