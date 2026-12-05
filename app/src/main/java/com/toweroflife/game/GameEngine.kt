@@ -5,6 +5,8 @@ import kotlin.math.min
 
 sealed class GameAction {
  data class Move(val id:String):GameAction()
+ data object EnterTower:GameAction()
+ data object ExitTower:GameAction()
  data class Talk(val id:String):GameAction()
  data class AcceptQuest(val id:String):GameAction()
  data class CompleteQuest(val id:String):GameAction()
@@ -31,6 +33,8 @@ object GameEngine {
   if(!s.player.alive || s.gameOver) return ActionResult(s,"История завершена: персонаж погиб.",false)
   return when(a) {
    is GameAction.Move -> move(s,a.id)
+   GameAction.EnterTower -> enterTower(s)
+   GameAction.ExitTower -> exitTower(s)
    is GameAction.Talk -> talk(s,a.id)
    is GameAction.AcceptQuest -> accept(s,a.id)
    is GameAction.CompleteQuest -> complete(s,a.id)
@@ -71,6 +75,32 @@ object GameEngine {
  }
  private fun setFlag(s:GameState,k:String)=s.copy(flags=s.flags.filterNot{it.key==k}+WorldFlag(k,"1"))
  private fun log(s:GameState,title:String,text:String)=s.copy(journal=(s.journal+JournalEntry("event_"+(s.turn+1),title,text,System.currentTimeMillis())).takeLast(300),turn=s.turn+1)
+ private fun enterTower(s:GameState):ActionResult {
+  if(s.player.locationId!="earth_tower_entrance") return ActionResult(s,"Чтобы войти в Башню, нужно добраться до её внешнего входа.",false)
+  val alreadyInside=s.flags.any{it.key=="tower_entered" && it.value=="1"}
+  val n=s.copy(
+   player=s.player.copy(locationId="road_ravenholm"),
+   discovered=(s.discovered+"road_ravenholm").distinct(),
+   flags=s.flags.filterNot{it.key=="outside_return_location"||it.key=="tower_entered"}+
+    WorldFlag("outside_return_location","earth_tower_entrance")+WorldFlag("tower_entered","1")
+  )
+  val entered=tick(n,10).state
+  val message=if(alreadyInside) "Ты проходишь через знакомый вход и снова оказываешься на старой дороге Эйдара."
+   else "За внешним порогом исчезает шум современного города. Перед тобой — старая дорога первого этажа Башни, ведущая к стенам Равенхольма."
+  return ActionResult(log(entered,"Вход в Башню",message),message)
+ }
+ private fun exitTower(s:GameState):ActionResult {
+  val here=s.locations.firstOrNull{it.id==s.player.locationId}
+   ?: return ActionResult(s,"Текущее место не найдено.",false)
+  if(here.region.startsWith("Земля")) return ActionResult(s,"Ты уже находишься во внешнем мире.",false)
+  if(!here.safe || here.id!="tower_exit") return ActionResult(s,"Покинуть Башню можно только через специальную безопасную зону выхода.",false)
+  val returnId=s.flags.firstOrNull{it.key=="outside_return_location"}?.value ?: "earth_tower_entrance"
+  val destination=s.locations.firstOrNull{it.id==returnId && it.region.startsWith("Земля")}
+   ?: return ActionResult(s,"Внешний выход сейчас недоступен. Ничего не изменилось.",false)
+  val n=tick(s.copy(player=s.player.copy(locationId=destination.id),discovered=(s.discovered+destination.id).distinct()),10).state
+  val message="Ты покидаешь Башню и возвращаешься во внешний мир: "+destination.name+". Время снаружи не остановилось."
+  return ActionResult(log(n,"Возвращение во внешний мир",message),message)
+ }
  private fun move(s:GameState,id:String):ActionResult {
   if(s.enemy!=null) return ActionResult(s,"Сначала нужно разобраться с противником или отступить.",false)
   val here=s.locations.firstOrNull{it.id==s.player.locationId} ?: return ActionResult(s,"Текущее место не найдено.",false)
