@@ -1,16 +1,29 @@
 #include <jni.h>
+#include <cstdint>
 #include "npc/npc_capi.h"
 
 extern "C" JNIEXPORT jlong JNICALL
 Java_com_tower_aithena_AithenaNative_createWorld(
-    JNIEnv*, jclass, jint width, jint height) {
+    JNIEnv*, jobject, jint width, jint height) {
     auto* world = npc_world_create(width, height);
     return reinterpret_cast<jlong>(world);
 }
 
+extern "C" JNIEXPORT jlong JNICALL
+Java_com_tower_aithena_AithenaNative_createNpc(
+    JNIEnv* env, jobject, jlong worldHandle, jint id, jstring name, jint type) {
+    auto* world = reinterpret_cast<NpcWorld*>(worldHandle);
+    if (world == nullptr || name == nullptr || id <= 0) return 0;
+    const char* utfName = env->GetStringUTFChars(name, nullptr);
+    if (utfName == nullptr) return 0;
+    NpcHandle npc = npc_create(world, static_cast<std::uint32_t>(id), utfName, type);
+    env->ReleaseStringUTFChars(name, utfName);
+    return reinterpret_cast<jlong>(npc);
+}
+
 extern "C" JNIEXPORT jboolean JNICALL
 Java_com_tower_aithena_AithenaNative_updateWorld(
-    JNIEnv*, jclass, jlong handle, jfloat gameHours) {
+    JNIEnv*, jobject, jlong handle, jfloat gameHours) {
     auto* world = reinterpret_cast<NpcWorld*>(handle);
     if (world == nullptr) return JNI_FALSE;
     npc_world_update(world, gameHours);
@@ -19,7 +32,7 @@ Java_com_tower_aithena_AithenaNative_updateWorld(
 
 extern "C" JNIEXPORT void JNICALL
 Java_com_tower_aithena_AithenaNative_destroyWorld(
-    JNIEnv*, jclass, jlong handle) {
+    JNIEnv*, jobject, jlong handle) {
     auto* world = reinterpret_cast<NpcWorld*>(handle);
     if (world != nullptr) npc_world_destroy(world);
 }
