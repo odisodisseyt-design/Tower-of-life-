@@ -27,7 +27,7 @@ data class Item(
     val attack:Int=0, val defense:Int=0, val equipped:Boolean=false, val edible:Boolean=false, val healing:Int=0
 )
 data class Location(val id:String,val name:String,val region:String,val description:String,val exits:List<String>,val danger:Int=0,val safe:Boolean=false)
-data class Npc(val id:String,val name:String,val role:String,val locationId:String,val description:String,val greeting:String,val relation:Int=0,val schedule:Map<String,String> = emptyMap(),val factionId:String="independent",val status:String?=null)
+data class Npc(val id:String,val name:String,val role:String,val locationId:String,val description:String,val greeting:String,val relation:Int=0,val schedule:Map<String,String> = emptyMap(),val factionId:String="independent",val status:String?=null,val currentGoalId:String?=null,val planActionIds:List<String> = emptyList())
 data class Faction(val id:String,val name:String,val description:String,val playerReputation:Int=0)
 data class Quest(val id:String,val title:String,val description:String,val giverId:String,val status:String="available",val objective:String,val rewardGold:Int,val rewardExp:Int)
 data class Enemy(val id:String,val name:String,val health:Int,val maxHealth:Int,val attack:Int,val defense:Int,val exp:Int,val gold:Int,val lootItemId:String?=null,val remains:String="")
