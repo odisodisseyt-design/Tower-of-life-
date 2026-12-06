@@ -420,8 +420,6 @@ object GameEngine {
   val bleeding=(bleedingPerHour*(s.worldMinutes+minutes)/60-bleedingPerHour*s.worldMinutes/60).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
   val hp=if(h>=90||t>=90||f>=95)max(1,p.health-1-bleeding)else max(0,p.health-bleeding)
   val newTime=s.worldMinutes+minutes
-  val hour=((newTime/60)%24).toInt()
-  val slot=when(hour){in 6..11->"morning";in 12..17->"afternoon";else->"evening"}
   val npcs=NpcSimulation.advance(s.npcs,s.locations,s.worldMinutes,newTime)
   val updatedPlayer=train(p.copy(hunger=h,thirst=t,fatigue=f,health=hp,alive=p.alive&&hp>0),"survival","Выживание",(minutes/30).coerceAtLeast(1).coerceAtMost(10))
   // The outside world keeps moving while the player is away in the Tower.
