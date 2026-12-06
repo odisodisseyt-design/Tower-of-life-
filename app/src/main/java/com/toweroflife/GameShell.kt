@@ -487,6 +487,15 @@ fun GameShell(storage:GameStorage,initial:GameState,export:(String)->Unit,openUr
       Text("ТОВАРЫ НА РЫНКЕ",color=Color(0xFFE2BD78),fontWeight=FontWeight.Bold)
       (WorldSeed.starterItems+WorldSeed.marketItems).filter{it.id=="bread"||it.id=="water"||it.id=="cloth"||it.id=="bandage"||it.id=="torch"||it.id=="rope"}.forEach{item->GameActionRow(item.name,item.value.toString()+" монеты"){act(GameAction.Buy(item.id))}}
      }
+     if(state.player.locationId=="earth_market") {
+      Text("МАГАЗИН У ДОМА",color=Color(0xFFE2BD78),fontWeight=FontWeight.Bold)
+      if(state.flags.any{it.key=="outside_supply_disruption"}) Text("Перебои с поставками: часть товаров временно отсутствует.",color=Color(0xFFE58E79),fontSize=12.sp)
+      WorldSeed.outsideMarketItems.forEach{item->
+       val stock=GameEngine.outsideMarketStock(state,item.id)
+       if(stock>0) GameActionRow(item.name,item.value.toString()+" монет · В наличии: "+stock){act(GameAction.Buy(item.id))}
+       else Text(item.name+" · Нет в наличии",color=Color(0xFF9EADBE),fontSize=13.sp,modifier=Modifier.padding(vertical=7.dp))
+      }
+     }
     }
     "journal" -> {
      Text("ХРОНИКА ПУТИ",color=Color(0xFFE2BD78),fontSize=11.sp,letterSpacing=2.sp)
