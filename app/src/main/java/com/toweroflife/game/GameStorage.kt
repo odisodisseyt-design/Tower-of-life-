@@ -38,6 +38,15 @@ class GameStorage(context:Context):SQLiteOpenHelper(context,"tower_of_life.db",n
      val npc=element.asJsonObject
      if(!npc.has("currentGoalId")) npc.add("currentGoalId",com.google.gson.JsonNull.INSTANCE)
      if(!npc.has("planActionIds") || npc.get("planActionIds").isJsonNull) npc.add("planActionIds",JsonParser.parseString("[]"))
+     if(!npc.has("needs") || npc.get("needs").isJsonNull) npc.add("needs",JsonParser.parseString(gson.toJson(NpcNeeds())))
+    }
+   }
+  }
+  if(root.has("locations") && root.get("locations").isJsonArray) {
+   root.getAsJsonArray("locations").forEach { element ->
+    if(element.isJsonObject) {
+     val location=element.asJsonObject
+     if(!location.has("services") || location.get("services").isJsonNull) location.add("services",JsonParser.parseString("[]"))
     }
    }
   }

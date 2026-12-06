@@ -26,8 +26,9 @@ data class Item(
     val weight:Double=0.1, val volume:Double=0.1, val quantity:Int=1, val value:Int=1,
     val attack:Int=0, val defense:Int=0, val equipped:Boolean=false, val edible:Boolean=false, val healing:Int=0
 )
-data class Location(val id:String,val name:String,val region:String,val description:String,val exits:List<String>,val danger:Int=0,val safe:Boolean=false)
-data class Npc(val id:String,val name:String,val role:String,val locationId:String,val description:String,val greeting:String,val relation:Int=0,val schedule:Map<String,String> = emptyMap(),val factionId:String="independent",val status:String?=null,val currentGoalId:String?=null,val planActionIds:List<String> = emptyList())
+data class Location(val id:String,val name:String,val region:String,val description:String,val exits:List<String>,val danger:Int=0,val safe:Boolean=false,val services:List<String> = emptyList())
+data class NpcNeeds(val hunger:Int=0,val thirst:Int=0,val fatigue:Int=0,val safety:Int=0,val social:Int=0)
+data class Npc(val id:String,val name:String,val role:String,val locationId:String,val description:String,val greeting:String,val relation:Int=0,val schedule:Map<String,String> = emptyMap(),val factionId:String="independent",val status:String?=null,val currentGoalId:String?=null,val planActionIds:List<String> = emptyList(),val needs:NpcNeeds=NpcNeeds())
 data class Faction(val id:String,val name:String,val description:String,val playerReputation:Int=0)
 data class Quest(val id:String,val title:String,val description:String,val giverId:String,val status:String="available",val objective:String,val rewardGold:Int,val rewardExp:Int)
 data class Enemy(val id:String,val name:String,val health:Int,val maxHealth:Int,val attack:Int,val defense:Int,val exp:Int,val gold:Int,val lootItemId:String?=null,val remains:String="")
@@ -44,27 +45,27 @@ data class GameState(
 object WorldSeed {
     val locations=listOf(
         Location("road_ravenholm","Старая дорога","Окрестности Равенхольма","Каменная дорога между холмами. В грязи видны следы повозки и глубокие отпечатки когтей.",listOf("ravenholm_gate","forest_edge","old_quarry"),1),
-        Location("ravenholm_gate","Ворота Равенхольма","Империя Арден","Каменные стены приграничного города. Стража внимательно следит за незнакомцами.",listOf("road_ravenholm","market_square","guild_hall","tower_exit"),0,true),
-        Location("tower_exit","Зона выхода","Порог Башни","Защищённая буферная площадка у выхода. Здесь можно покинуть Башню и вернуться во внешний мир.",listOf("ravenholm_gate"),0,true),
-        Location("market_square","Рыночная площадь","Равенхольм","Шумный рынок. Пахнет хлебом, дымом и пряностями.",listOf("ravenholm_gate","inn","forge","apothecary","temple","healer_house")),
-        Location("inn","Таверна «Медный ворон»","Равенхольм","Низкие балки потемнели от дыма. Здесь можно поесть, отдохнуть и услышать слухи.",listOf("market_square"),0,true),
-        Location("guild_hall","Гильдия искателей","Равенхольм","Доска объявлений, карты окрестностей и столы для переговоров.",listOf("ravenholm_gate"),0,true),
-        Location("administration","Администрация","Равенхольм","Небольшое каменное здание, где ведут записи о жителях, торговле и происшествиях.",listOf("ravenholm_gate"),0,true),
-        Location("barracks","Казармы гарнизона","Равенхольм","Военный двор, оружейная и комнаты стражников. Здесь всегда пахнет кожей и оружейным маслом.",listOf("ravenholm_gate"),0,true),
-        Location("temple","Храм Семи Светочей","Равенхольм","Старый храм, где помогают путникам и хранят местные летописи.",listOf("market_square"),0,true),
-        Location("healer_house","Дом лекаря","Равенхольм","Чистая комната с травяными настоями и перевязочными материалами.",listOf("market_square","inn"),0,true),
+        Location("ravenholm_gate","Ворота Равенхольма","Империя Арден","Каменные стены приграничного города. Стража внимательно следит за незнакомцами.",listOf("road_ravenholm","market_square","guild_hall","tower_exit"),0,true,services=listOf("shelter","social")),
+        Location("tower_exit","Зона выхода","Порог Башни","Защищённая буферная площадка у выхода. Здесь можно покинуть Башню и вернуться во внешний мир.",listOf("ravenholm_gate"),0,true,services=listOf("shelter")),
+        Location("market_square","Рыночная площадь","Равенхольм","Шумный рынок. Пахнет хлебом, дымом и пряностями.",listOf("ravenholm_gate","inn","forge","apothecary","temple","healer_house"),services=listOf("food","water","shelter","social")),
+        Location("inn","Таверна «Медный ворон»","Равенхольм","Низкие балки потемнели от дыма. Здесь можно поесть, отдохнуть и услышать слухи.",listOf("market_square"),0,true,services=listOf("food","water","rest","shelter","social")),
+        Location("guild_hall","Гильдия искателей","Равенхольм","Доска объявлений, карты окрестностей и столы для переговоров.",listOf("ravenholm_gate"),0,true,services=listOf("shelter","social")),
+        Location("administration","Администрация","Равенхольм","Небольшое каменное здание, где ведут записи о жителях, торговле и происшествиях.",listOf("ravenholm_gate"),0,true,services=listOf("shelter","social")),
+        Location("barracks","Казармы гарнизона","Равенхольм","Военный двор, оружейная и комнаты стражников. Здесь всегда пахнет кожей и оружейным маслом.",listOf("ravenholm_gate"),0,true,services=listOf("shelter","social")),
+        Location("temple","Храм Семи Светочей","Равенхольм","Старый храм, где помогают путникам и хранят местные летописи.",listOf("market_square"),0,true,services=listOf("shelter","social")),
+        Location("healer_house","Дом лекаря","Равенхольм","Чистая комната с травяными настоями и перевязочными материалами.",listOf("market_square","inn"),0,true,services=listOf("rest","shelter")),
         Location("forge","Кузница","Равенхольм","Жар горна освещает инструменты и заготовки.",listOf("market_square")),
         Location("apothecary","Алхимическая лавка","Равенхольм","Полки заставлены склянками, травами и порошками.",listOf("market_square")),
         Location("forest_edge","Кромка приграничного леса","Окрестности","Под кронами сумрачно даже днём. Между деревьями кто-то движется.",listOf("road_ravenholm","deep_forest"),2),
         Location("deep_forest","Приграничный лес","Астерион","Старые деревья стоят так тесно, что почти скрывают небо.",listOf("forest_edge","old_ruins"),3),
         Location("old_quarry","Заброшенный карьер","Окрестности","В отвесных стенах видны старые выработки и следы недавнего лагеря.",listOf("road_ravenholm","old_ruins"),2),
         Location("old_ruins","Старые руины","Окрестности","Обломки древних стен покрыты знаками, которых нет на современных картах.",listOf("deep_forest","old_quarry"),4),
-        Location("earth_apartment","Съёмная квартира","Земля · современный мир","Небольшая съёмная квартира. За окном шумит обычный город. На столе лежат документы, телефон и ключи.",listOf("earth_street"),0,true),
-        Location("earth_street","Городская улица","Земля · современный мир","Обычная городская улица: транспорт, прохожие, магазины и рекламные экраны. На остановке обсуждают новости о Башне.",listOf("earth_apartment","earth_market","earth_work","earth_transport","earth_tower_entrance"),0,true),
-        Location("earth_market","Магазин у дома","Земля · современный мир","Небольшой продуктовый магазин. Здесь можно купить еду и воду перед поездкой.",listOf("earth_street"),0,true),
-        Location("earth_work","Рабочее место","Земля · современный мир","Офис, где проходит обычная часть жизни героя. Здесь можно будет выполнять работу и получать оплату.",listOf("earth_street"),0,true),
-        Location("earth_transport","Транспортный узел","Земля · современный мир","Остановка и станция городского транспорта. Отсюда расходятся маршруты по городу.",listOf("earth_street"),0,true),
-        Location("earth_tower_entrance","Вход в Башню","Земля · современный мир","Огромная аномальная конструкция возвышается над ограждённой площадью. Сотрудники служб контролируют доступ, вокруг дежурят журналисты и искатели.",listOf("earth_street"),0,true)
+        Location("earth_apartment","Съёмная квартира","Земля · современный мир","Небольшая съёмная квартира. За окном шумит обычный город. На столе лежат документы, телефон и ключи.",listOf("earth_street"),0,true,services=listOf("rest","shelter")),
+        Location("earth_street","Городская улица","Земля · современный мир","Обычная городская улица: транспорт, прохожие, магазины и рекламные экраны. На остановке обсуждают новости о Башне.",listOf("earth_apartment","earth_market","earth_work","earth_transport","earth_tower_entrance"),0,true,services=listOf("shelter","social")),
+        Location("earth_market","Магазин у дома","Земля · современный мир","Небольшой продуктовый магазин. Здесь можно купить еду и воду перед поездкой.",listOf("earth_street"),0,true,services=listOf("food","water","shelter","social")),
+        Location("earth_work","Рабочее место","Земля · современный мир","Офис, где проходит обычная часть жизни героя. Здесь можно будет выполнять работу и получать оплату.",listOf("earth_street"),0,true,services=listOf("shelter","social")),
+        Location("earth_transport","Транспортный узел","Земля · современный мир","Остановка и станция городского транспорта. Отсюда расходятся маршруты по городу.",listOf("earth_street"),0,true,services=listOf("shelter","social")),
+        Location("earth_tower_entrance","Вход в Башню","Земля · современный мир","Огромная аномальная конструкция возвышается над ограждённой площадью. Сотрудники служб контролируют доступ, вокруг дежурят журналисты и искатели.",listOf("earth_street"),0,true,services=listOf("shelter","social"))
     )
     val outsideStarterItems=listOf(
         Item("smartphone","Смартфон","Личный телефон с доступом к обычной связи и новостям.","tool",weight=.2,volume=.08,value=0),
