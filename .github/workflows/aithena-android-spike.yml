@@ -48,3 +48,9 @@ jobs:
           test -n "$LIBRARY"
           "$ANDROID_HOME/ndk/27.2.12479018/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf" -h "$LIBRARY" | tee /tmp/aithena-elf.txt
           grep -q "AArch64" /tmp/aithena-elf.txt
+          LLVM_NM="$ANDROID_HOME/ndk/27.2.12479018/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-nm"
+          "$LLVM_NM" -D "$LIBRARY" | tee /tmp/aithena-symbols.txt
+          grep -q "Java_com_tower_aithena_AithenaNative_createWorld" /tmp/aithena-symbols.txt
+          grep -q "Java_com_tower_aithena_AithenaNative_createNpc" /tmp/aithena-symbols.txt
+          grep -q "Java_com_tower_aithena_AithenaNative_updateWorld" /tmp/aithena-symbols.txt
+          grep -q "Java_com_tower_aithena_AithenaNative_destroyWorld" /tmp/aithena-symbols.txt
