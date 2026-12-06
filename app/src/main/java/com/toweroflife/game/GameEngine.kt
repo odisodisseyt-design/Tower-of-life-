@@ -422,11 +422,7 @@ object GameEngine {
   val newTime=s.worldMinutes+minutes
   val hour=((newTime/60)%24).toInt()
   val slot=when(hour){in 6..11->"morning";in 12..17->"afternoon";else->"evening"}
-  val validLocations=s.locations.map{it.id}.toSet()
-  val npcs=s.npcs.map { npc ->
-   val destination=if(npc.status!="dead" && npc.status!="unconscious") npc.schedule[slot] else null
-   if(destination==null || destination !in validLocations) npc else npc.copy(locationId=destination)
-  }
+  val npcs=NpcSimulation.advance(s.npcs,s.locations,slot)
   val updatedPlayer=train(p.copy(hunger=h,thirst=t,fatigue=f,health=hp,alive=p.alive&&hp>0),"survival","Выживание",(minutes/30).coerceAtLeast(1).coerceAtMost(10))
   // The outside world keeps moving while the player is away in the Tower.
   // Publish one deterministic bulletin when a new in-game day begins.
