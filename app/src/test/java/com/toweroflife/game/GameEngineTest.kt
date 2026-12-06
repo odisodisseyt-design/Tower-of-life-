@@ -654,7 +654,7 @@ class GameEngineTest {
   val sera1=first.npcs.first{it.id=="sera"}
   assertEquals("ravenholm_gate",sera1.locationId)
   assertEquals("schedule:inn",sera1.currentGoalId)
-  assertTrue(sera1.planActionIds.isNotEmpty())
+  assertEquals(listOf("move:ravenholm_gate->market_square", "move:market_square->inn"),sera1.planActionIds)
 
   val second=GameEngine.perform(first,GameAction.Wait).state
   val sera2=second.npcs.first{it.id=="sera"}
