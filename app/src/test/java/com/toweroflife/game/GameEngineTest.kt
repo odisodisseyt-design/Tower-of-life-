@@ -289,8 +289,10 @@ class GameEngineTest {
  @Test fun npcMovesAccordingToDailySchedule() {
   val s=GameState(player=Player(locationId="inn"),worldMinutes=18*60L)
   val next=GameEngine.perform(s,GameAction.Wait).state
-  assertEquals("inn",next.npcs.first{it.id=="sera"}.locationId)
-  assertEquals("inn",next.npcs.first{it.id=="ren"}.locationId)
+  assertEquals("ravenholm_gate",next.npcs.first{it.id=="sera"}.locationId)
+  assertEquals("ravenholm_gate",next.npcs.first{it.id=="ren"}.locationId)
+  assertEquals("schedule:inn",next.npcs.first{it.id=="sera"}.currentGoalId)
+  assertTrue(next.npcs.first{it.id=="sera"}.planActionIds.isNotEmpty())
  }
  @Test fun questCannotBeTurnedInAwayFromItsGiver() {
   val atGuild=GameState(player=Player(locationId="guild_hall"),flags=listOf(WorldFlag("cart_clue","1"),WorldFlag("beast_defeated","1")),quests=WorldSeed.quests.map{if(it.id=="cart")it.copy(status="active")else it})
@@ -636,9 +638,47 @@ class GameEngineTest {
 
   repeat(12){state=GameEngine.perform(state,GameAction.Wait).state}
   assertEquals("earth_street",state.npcs.first{it.id=="irina_earth"}.locationId)
-  assertEquals("earth_transport",state.npcs.first{it.id=="pavel_earth"}.locationId)
+  assertEquals("earth_street",state.npcs.first{it.id=="pavel_earth"}.locationId)
   assertEquals("earth_market",state.npcs.first{it.id=="alina_earth"}.locationId)
   assertEquals("road_ravenholm",state.player.locationId)
+ }
+
+
+ @Test fun npcUsesPlannedRouteAndMovesOneConnectedLocationPerTick() {
+  val start=GameState(
+   player=Player(locationId="road_ravenholm"),
+   npcs=WorldSeed.npcs.map{if(it.id=="sera")it.copy(locationId="guild_hall")else it},
+   worldMinutes=18*60L
+  )
+  val first=GameEngine.perform(start,GameAction.Wait).state
+  val sera1=first.npcs.first{it.id=="sera"}
+  assertEquals("ravenholm_gate",sera1.locationId)
+  assertEquals("schedule:inn",sera1.currentGoalId)
+  assertTrue(sera1.planActionIds.isNotEmpty())
+
+  val second=GameEngine.perform(first,GameAction.Wait).state
+  val sera2=second.npcs.first{it.id=="sera"}
+  assertEquals("market_square",sera2.locationId)
+  assertEquals("schedule:inn",sera2.currentGoalId)
+
+  val third=GameEngine.perform(second,GameAction.Wait).state
+  assertEquals("inn",third.npcs.first{it.id=="sera"}.locationId)
+ }
+
+ @Test fun npcPlannerDoesNotTeleportAcrossDisconnectedLocations() {
+  val locations=WorldSeed.locations.map {
+   if(it.id=="guild_hall") it.copy(exits=emptyList()) else it
+  }
+  val start=GameState(
+   player=Player(locationId="road_ravenholm"),
+   locations=locations,
+   npcs=WorldSeed.npcs.map{if(it.id=="sera")it.copy(locationId="guild_hall")else it},
+   worldMinutes=18*60L
+  )
+  val next=GameEngine.perform(start,GameAction.Wait).state
+  val sera=next.npcs.first{it.id=="sera"}
+  assertEquals("guild_hall",sera.locationId)
+  assertNull(sera.currentGoalId)
  }
 
 }
