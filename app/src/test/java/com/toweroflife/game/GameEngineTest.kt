@@ -516,4 +516,27 @@ class GameEngineTest {
   assertEquals("earth_street",result.state.player.locationId)
   assertEquals(20,result.state.player.gold)
  }
+
+ @Test fun unconsciousNpcDoesNotTeleportAlongItsDailySchedule() {
+  val start=GameState(
+   player=Player(locationId="inn"),
+   npcs=WorldSeed.npcs.map{if(it.id=="ren")it.copy(locationId="guild_hall",status="unconscious")else it},
+   worldMinutes=18*60L
+  )
+  val next=GameEngine.perform(start,GameAction.Wait).state
+  val ren=next.npcs.first{it.id=="ren"}
+  assertEquals("guild_hall",ren.locationId)
+  assertEquals("unconscious",ren.status)
+ }
+
+ @Test fun npcScheduleCannotMoveCharacterToUnknownLocation() {
+  val start=GameState(
+   player=Player(locationId="inn"),
+   npcs=WorldSeed.npcs.map{if(it.id=="ren")it.copy(schedule=mapOf("evening" to "invented_location"))else it},
+   worldMinutes=18*60L
+  )
+  val next=GameEngine.perform(start,GameAction.Wait).state
+  assertEquals("guild_hall",next.npcs.first{it.id=="ren"}.locationId)
+ }
+
 }
