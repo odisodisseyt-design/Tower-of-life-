@@ -33,22 +33,41 @@ object NpcSimulation {
                     ?: return@map npc.copy(currentGoalId = null, planActionIds = emptyList())
 
                 val goalId = "schedule:" + destination
-                val plan = NpcPlanner.choosePlan(
-                    facts = mapOf("location" to npc.locationId),
-                    goals = listOf(NpcGoal(goalId, 10, listOf(NpcCondition("location", destination)))),
-                    actions = actions
-                )
+                val facts = mapOf("location" to npc.locationId)
+                val savedAction = if (npc.currentGoalId == goalId) {
+                    npc.planActionIds.firstOrNull()?.let { id -> actions.firstOrNull { it.id == id } }
+                        ?.takeIf { action ->
+                            action.preconditions.all { condition ->
+                                val matches = facts[condition.key] == condition.value
+                                if (condition.negated) !matches else matches
+                            }
+                        }
+                } else null
 
-                val firstStep = plan?.actions?.firstOrNull()
-                val nextLocation = firstStep?.effects
+                val plan = if (savedAction == null) {
+                    NpcPlanner.choosePlan(
+                        facts = facts,
+                        goals = listOf(NpcGoal(goalId, 10, listOf(NpcCondition("location", destination)))),
+                        actions = actions
+                    )
+                } else null
+
+                val actionToExecute = savedAction ?: plan?.actions?.firstOrNull()
+                val nextLocation = actionToExecute?.effects
                     ?.firstOrNull { it.key == "location" }
                     ?.value
                     ?.takeIf { byId.containsKey(it) }
 
+                val remainingPlan = when {
+                    savedAction != null -> npc.planActionIds.drop(1)
+                    plan != null -> plan.actions.drop(1).map { it.id }
+                    else -> emptyList()
+                }
+
                 npc.copy(
                     locationId = nextLocation ?: npc.locationId,
-                    currentGoalId = if (plan == null) null else goalId,
-                    planActionIds = plan?.actions?.drop(1)?.map { it.id } ?: emptyList()
+                    currentGoalId = if (savedAction != null || plan != null) goalId else null,
+                    planActionIds = remainingPlan
                 )
             }
         }
