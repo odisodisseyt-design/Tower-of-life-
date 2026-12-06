@@ -32,6 +32,15 @@ class GameStorage(context:Context):SQLiteOpenHelper(context,"tower_of_life.db",n
    if(!player.has("body")||player.get("body").isJsonNull) player.add("body",JsonParser.parseString(gson.toJson(BodyState())))
   }
   if(!root.has("worldNews") || root.get("worldNews").isJsonNull) root.add("worldNews",JsonParser.parseString(gson.toJson(WorldSeed.outsideNews)))
+  if(root.has("npcs") && root.get("npcs").isJsonArray) {
+   root.getAsJsonArray("npcs").forEach { element ->
+    if(element.isJsonObject) {
+     val npc=element.asJsonObject
+     if(!npc.has("currentGoalId")) npc.add("currentGoalId",com.google.gson.JsonNull.INSTANCE)
+     if(!npc.has("planActionIds") || npc.get("planActionIds").isJsonNull) npc.add("planActionIds",JsonParser.parseString("[]"))
+    }
+   }
+  }
   val savedLocations=if(root.has("locations") && root.get("locations").isJsonArray)
    runCatching { gson.fromJson<List<Location>>(root.getAsJsonArray("locations"), object:com.google.gson.reflect.TypeToken<List<Location>>(){}.type) }.getOrNull().orEmpty()
    else emptyList()
