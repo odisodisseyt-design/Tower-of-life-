@@ -16,7 +16,7 @@ Java_com_tower_aithena_AithenaNative_createNpc(
     if (world == nullptr || name == nullptr || id <= 0) return 0;
     const char* utfName = env->GetStringUTFChars(name, nullptr);
     if (utfName == nullptr) return 0;
-    NpcHandle npc = npc_create(world, static_cast<std::uint32_t>(id), utfName, type);
+    NpcHandle npc = npc_create(world, static_cast<std::uint32_t>(id), utfName, static_cast<NpcType>(type));
     env->ReleaseStringUTFChars(name, utfName);
     return reinterpret_cast<jlong>(npc);
 }
