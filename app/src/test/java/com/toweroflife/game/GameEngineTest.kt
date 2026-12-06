@@ -489,7 +489,6 @@ class GameEngineTest {
   assertEquals(105,result.state.player.maxHealth)
  }
 
-}
 
  @Test fun publicTransportToTowerChargesFareAndAdvancesSharedTime() {
   val start=GameState(player=Player(locationId="earth_transport",gold=12),locations=WorldSeed.locations,worldMinutes=600)
@@ -517,3 +516,4 @@ class GameEngineTest {
   assertEquals("earth_street",result.state.player.locationId)
   assertEquals(20,result.state.player.gold)
  }
+}
