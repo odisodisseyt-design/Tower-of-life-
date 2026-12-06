@@ -22,6 +22,23 @@ class GameEngineTest {
   assertEquals(initialNews+1,state.worldNews.size)
  }
 
+ @Test fun confirmedPerimeterEventTemporarilyBlocksTowerEntry() {
+  val start=GameState(player=Player(locationId="earth_tower_entrance"),locations=WorldSeed.locations,worldMinutes=1430)
+  val restricted=GameEngine.perform(start,GameAction.Wait).state
+  assertTrue(restricted.flags.any{it.key=="tower_entry_restricted"&&it.value=="1"})
+  val denied=GameEngine.perform(restricted,GameAction.EnterTower)
+  assertFalse(denied.success)
+  assertEquals("earth_tower_entrance",denied.state.player.locationId)
+  assertEquals(restricted.player.gold,denied.state.player.gold)
+
+  var nextDay=restricted
+  repeat(47) { nextDay=GameEngine.perform(nextDay,GameAction.Wait).state }
+  nextDay=GameEngine.perform(nextDay,GameAction.Wait).state
+  assertEquals(2900L,nextDay.worldMinutes)
+  assertFalse(nextDay.flags.any{it.key=="tower_entry_restricted"})
+  assertTrue(GameEngine.perform(nextDay,GameAction.EnterTower).success)
+ }
+
  @Test fun outsideWorldNewsAdvancesWhilePlayerIsInsideTower() {
   val start=GameState(player=Player(locationId="road_ravenholm"),locations=WorldSeed.locations,worldMinutes=1430)
   val advanced=GameEngine.perform(start,GameAction.Wait).state
