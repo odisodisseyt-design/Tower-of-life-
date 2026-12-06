@@ -49,12 +49,17 @@ object AiTurnValidator {
             points += 2
         }
         if (level == player.level) return player
+        val maxHealth = 100 + (level - 1) * 5 + (player.stats.vitality - 5) * 5
+        val maxMana = 35 + (level - 1) * 3 + (player.stats.intelligence - 5) * 2 + (player.stats.willpower - 5)
+        val levelGain = level - player.level
         return player.copy(
             experience = experience,
             level = level,
             unspentPoints = points,
-            maxHealth = 100 + (level - 1) * 5,
-            health = (player.health + 5).coerceAtMost(100 + (level - 1) * 5)
+            maxHealth = maxHealth,
+            health = (player.health + 5 * levelGain).coerceAtMost(maxHealth),
+            maxMana = maxMana,
+            mana = (player.mana + 3 * levelGain).coerceAtMost(maxMana)
         )
     }
 
