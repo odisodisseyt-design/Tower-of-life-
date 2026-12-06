@@ -539,4 +539,22 @@ class GameEngineTest {
   assertEquals("guild_hall",next.npcs.first{it.id=="ren"}.locationId)
  }
 
+
+ @Test fun modernWorldNpcsFollowDifferentSchedulesWhilePlayerIsInsideTower() {
+  var state=GameState(
+   player=Player(locationId="road_ravenholm"),
+   worldMinutes=710L
+  )
+  state=GameEngine.perform(state,GameAction.Wait).state
+  assertEquals("earth_market",state.npcs.first{it.id=="irina_earth"}.locationId)
+  assertEquals("earth_work",state.npcs.first{it.id=="pavel_earth"}.locationId)
+  assertEquals("earth_street",state.npcs.first{it.id=="alina_earth"}.locationId)
+
+  repeat(12){state=GameEngine.perform(state,GameAction.Wait).state}
+  assertEquals("earth_street",state.npcs.first{it.id=="irina_earth"}.locationId)
+  assertEquals("earth_transport",state.npcs.first{it.id=="pavel_earth"}.locationId)
+  assertEquals("earth_market",state.npcs.first{it.id=="alina_earth"}.locationId)
+  assertEquals("road_ravenholm",state.player.locationId)
+ }
+
 }
