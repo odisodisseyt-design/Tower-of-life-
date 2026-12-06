@@ -157,11 +157,27 @@ object GameEngine {
   }
   return ActionResult(log(n,"Переход: "+to.name,msg),msg)
  }
+ private fun outsideShopkeeperDialogue(s:GameState):String {
+  val stock=WorldSeed.outsideMarketItems.associate{it.id to outsideMarketStock(s,it.id)}
+  val missing=WorldSeed.outsideMarketItems.filter{(stock[it.id]?:0)<=0}
+  val available=WorldSeed.outsideMarketItems.filter{(stock[it.id]?:0)>0}
+  val missingText=missing.joinToString(", "){it.name}
+  val availableText=available.joinToString(", "){it.name+" — "+(stock[it.id]?:0)}
+  return when {
+   flag(s,"outside_supply_disruption") ->
+    "«Поставка задержалась. Сейчас нет: ${if(missingText.isBlank())"ничего" else missingText}. Осталось: ${if(availableText.isBlank())"полки пусты" else availableText}. Пока не знаю, когда привезут следующую партию»."
+   missing.isNotEmpty() ->
+    "«Часть товара уже разобрали. Сейчас закончилось: $missingText. В наличии: ${if(availableText.isBlank())"ничего" else availableText}»."
+   stock.values.any{it<8} ->
+    "«Некоторые товары быстро разбирают. Сейчас на полках: $availableText»."
+   else -> "«Сегодня поставка пришла полностью. Всё основное есть. Что тебе нужно?»"
+  }
+ }
  private fun talk(s:GameState,id:String):ActionResult {
   val npc=s.npcs.firstOrNull{it.id==id&&it.locationId==s.player.locationId} ?: return ActionResult(s,"Этого персонажа здесь нет.",false)
   if(npc.status=="dead") return ActionResult(s,"Этот персонаж погиб. Поговорить с ним невозможно.",false)
   if(npc.status=="unconscious") return ActionResult(s,"Этот персонаж без сознания и не может ответить.",false)
-  var msg=npc.greeting
+  var msg=if(id=="irina_earth") outsideShopkeeperDialogue(s) else npc.greeting
   if(id=="sera") msg+="\n\n«На доске есть дело о пропавшей повозке. Начни со старой дороги»."
   if(id=="vessa") msg+="\n\n«Мне нужны три пучка лунной мяты. Она растёт у кромки леса»."
   if(id=="marek") msg+="\n\n«Не ходи в лес неподготовленным. Там видели падальщиков»."
