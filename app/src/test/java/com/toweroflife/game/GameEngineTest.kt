@@ -534,6 +534,46 @@ class GameEngineTest {
  }
 
 
+ @Test fun shopkeeperReportsActualSupplyDisruptionAndAvailableStock() {
+  val state=GameState(
+   player=Player(locationId="earth_market"),
+   flags=listOf(
+    WorldFlag("outside_supply_disruption","1"),
+    WorldFlag("outside_stock_sandwich","0"),
+    WorldFlag("outside_stock_bottled_water","1"),
+    WorldFlag("outside_stock_power_bank","0"),
+    WorldFlag("outside_stock_first_aid_kit","1")
+   )
+  )
+  val result=GameEngine.perform(state,GameAction.Talk("irina_earth"))
+  assertTrue(result.success)
+  assertTrue(result.message.contains("Поставка задержалась"))
+  assertTrue(result.message.contains("Сэндвич"))
+  assertTrue(result.message.contains("Внешний аккумулятор"))
+  assertTrue(result.message.contains("Бутылка воды — 1"))
+  assertTrue(result.message.contains("Аптечка — 1"))
+ }
+
+ @Test fun shopkeeperDistinguishesPlayerDepletedStockFromSupplyDisruption() {
+  val state=GameState(
+   player=Player(locationId="earth_market"),
+   flags=listOf(WorldFlag("outside_stock_sandwich","0"))
+  )
+  val result=GameEngine.perform(state,GameAction.Talk("irina_earth"))
+  assertTrue(result.success)
+  assertTrue(result.message.contains("Часть товара уже разобрали"))
+  assertTrue(result.message.contains("Сэндвич"))
+  assertFalse(result.message.contains("Поставка задержалась"))
+ }
+
+ @Test fun shopkeeperReportsRestoredShelvesAfterSupplyCycleEnds() {
+  val state=GameState(player=Player(locationId="earth_market"))
+  val result=GameEngine.perform(state,GameAction.Talk("irina_earth"))
+  assertTrue(result.success)
+  assertTrue(result.message.contains("поставка пришла полностью"))
+  assertTrue(result.message.contains("Всё основное есть"))
+ }
+
  @Test fun publicTransportToTowerChargesFareAndAdvancesSharedTime() {
   val start=GameState(player=Player(locationId="earth_transport",gold=12),locations=WorldSeed.locations,worldMinutes=600)
   val result=GameEngine.perform(start,GameAction.TravelToTower)
