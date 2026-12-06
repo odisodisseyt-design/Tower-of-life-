@@ -1,0 +1,48 @@
+name: Aithena Android NDK spike
+
+on:
+  push:
+    branches:
+      - experiment/aithena-android-spike
+    paths:
+      - "android-spike/**"
+      - ".github/workflows/aithena-android-spike.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-arm64:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout Tower of Life
+        uses: actions/checkout@v4
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android NDK
+        run: |
+          yes | sdkmanager --licenses >/dev/null
+          sdkmanager "ndk;27.2.12479018"
+
+      - name: Check out Aithena
+        run: git clone --depth 1 --branch v2.0.2 https://github.com/sa-aris/aithena.git third_party/aithena
+
+      - name: Configure Android arm64-v8a
+        run: |
+          cmake -S android-spike -B build-aithena-android \
+            -DCMAKE_TOOLCHAIN_FILE="$ANDROID_HOME/ndk/27.2.12479018/build/cmake/android.toolchain.cmake" \
+            -DANDROID_ABI=arm64-v8a \
+            -DANDROID_PLATFORM=android-24 \
+            -DAITHENA_SOURCE_DIR="$GITHUB_WORKSPACE/third_party/aithena" \
+            -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build Aithena and JNI bridge
+        run: cmake --build build-aithena-android --target aithena_android_bridge --parallel 2
+
+      - name: Verify Android shared library
+        run: |
+          test -f build-aithena-android/libaithena_android_bridge.so
+          "$ANDROID_HOME/ndk/27.2.12479018/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf" -h build-aithena-android/libaithena_android_bridge.so
