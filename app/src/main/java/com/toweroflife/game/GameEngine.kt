@@ -81,6 +81,7 @@ object GameEngine {
  private fun log(s:GameState,title:String,text:String)=s.copy(journal=(s.journal+JournalEntry("event_"+(s.turn+1),title,text,System.currentTimeMillis())).takeLast(300),turn=s.turn+1)
  private fun enterTower(s:GameState):ActionResult {
   if(s.player.locationId!="earth_tower_entrance") return ActionResult(s,"Чтобы войти в Башню, нужно добраться до её внешнего входа.",false)
+  if(flag(s,"tower_entry_restricted")) return ActionResult(s,"Вход временно закрыт городскими службами: на внешнем периметре проводится проверка. Попробуй вернуться после смены суток.",false)
   val alreadyInside=s.flags.any{it.key=="tower_entered" && it.value=="1"}
   val n=s.copy(
    player=s.player.copy(locationId="road_ravenholm"),
@@ -407,14 +408,18 @@ object GameEngine {
   val oldDay=s.worldMinutes/1440
   val bulletin=if(newDay>oldDay && !s.flags.any{it.key=="world_news_day_"+newDay}) {
    val daily=when(((newDay-1)%3).toInt()) {
-    0 -> WorldBulletin("daily_perimeter_$newDay","Периметр вокруг Башни расширен","Городские службы сообщили о дополнительной проверке транспорта и багажа возле входа. Ограничения относятся только к внешнему периметру; сведения о новых правилах внутри Башни не подтверждены.","Городская служба безопасности","confirmed")
+    0 -> WorldBulletin("daily_perimeter_$newDay","Вход в Башню временно закрыт","Городские службы на сутки приостановили допуск посетителей через городской вход: на внешнем периметре проводится внеплановая проверка. Уже находящихся внутри Башни это не касается; выход из Башни остаётся доступен.","Городская служба безопасности","confirmed")
     1 -> WorldBulletin("daily_interviews_$newDay","Журналисты ищут вернувшихся из Башни","Несколько редакций объявили сбор свидетельств людей, покинувших Башню. Публикации очевидцев могут противоречить друг другу и требуют проверки.","Городские СМИ","confirmed")
     else -> WorldBulletin("daily_materials_$newDay","Слухи о новой партии материалов","В торговых каналах обсуждают поступление неизвестных материалов, якобы вынесенных из Башни. Происхождение и свойства товара не подтверждены.","Непроверенные торговые объявления","rumor")
    }
    daily
   } else null
   val news=if(bulletin==null)s.worldNews else (s.worldNews+bulletin).takeLast(20)
-  val flags=if(bulletin==null)s.flags else s.flags+WorldFlag("world_news_day_"+newDay,"1")
+  val flags=if(bulletin==null)s.flags else {
+   val cleared=s.flags.filterNot{it.key=="tower_entry_restricted"}
+   val restriction=if(bulletin.id.startsWith("daily_perimeter_")) listOf(WorldFlag("tower_entry_restricted","1")) else emptyList()
+   cleared+WorldFlag("world_news_day_"+newDay,"1")+restriction
+  }
   return ActionResult(s.copy(player=updatedPlayer,worldMinutes=newTime,npcs=npcs,worldNews=news,flags=flags,gameOver=s.gameOver||hp<=0),"Время прошло.")
  }
  private fun levelUp(s:GameState):GameState {
