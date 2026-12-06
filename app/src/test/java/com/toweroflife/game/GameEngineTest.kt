@@ -56,6 +56,33 @@ class GameEngineTest {
   assertFalse(denied.success)
   assertEquals(2,denied.state.player.gold)
  }
+ @Test fun outsideSupplyEventChangesPersistedShopStockAndPurchases() {
+  val start=GameState(player=Player(locationId="earth_market",gold=100),locations=WorldSeed.locations,worldMinutes=4310)
+  val disrupted=GameEngine.perform(start,GameAction.Wait).state
+  assertTrue(disrupted.flags.any{it.key=="outside_supply_disruption"&&it.value=="1"})
+  assertEquals("daily_materials_3",disrupted.worldNews.last().id)
+  assertEquals(0,GameEngine.outsideMarketStock(disrupted,"sandwich"))
+  assertEquals(1,GameEngine.outsideMarketStock(disrupted,"bottled_water"))
+  val denied=GameEngine.perform(disrupted,GameAction.Buy("sandwich"))
+  assertFalse(denied.success)
+  assertEquals(100,denied.state.player.gold)
+  val bought=GameEngine.perform(disrupted,GameAction.Buy("bottled_water"))
+  assertTrue(bought.success)
+  assertEquals(0,GameEngine.outsideMarketStock(bought.state,"bottled_water"))
+  assertEquals(0,GameEngine.outsideMarketStock(bought.state,"sandwich"))
+ }
+
+ @Test fun outsideShopSaleRestocksGoodsAndNextSupplyCycleRestoresNormalStock() {
+  val disrupted=GameEngine.perform(GameState(player=Player(locationId="earth_market",gold=100),locations=WorldSeed.locations,worldMinutes=4310),GameAction.Wait).state
+  val withSandwich=disrupted.copy(inventory=listOf(WorldSeed.outsideMarketItems.first{it.id=="sandwich"}.copy(quantity=2)))
+  val sold=GameEngine.perform(withSandwich,GameAction.Sell("sandwich",2))
+  assertTrue(sold.success)
+  assertEquals(2,GameEngine.outsideMarketStock(sold.state,"sandwich"))
+  var nextDay=sold.state.copy(worldMinutes=5740)
+  nextDay=GameEngine.perform(nextDay,GameAction.Wait).state
+  assertFalse(nextDay.flags.any{it.key=="outside_supply_disruption"})
+  assertEquals(8,GameEngine.outsideMarketStock(nextDay,"sandwich"))
+ }
  @Test fun outsideWorkConsumesFourHoursAndPaysOnlyOncePerDay() {
   val start=GameState(player=Player(locationId="earth_work",gold=10),locations=WorldSeed.locations,worldMinutes=480)
   val first=GameEngine.perform(start,GameAction.WorkShift)
