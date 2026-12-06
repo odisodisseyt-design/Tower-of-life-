@@ -90,7 +90,7 @@ class NpcPlannerTest {
 
     @Test fun supportsNegativeConditionsAndRemovingFacts() {
         val plan = NpcPlanner.choosePlan(
-            facts = mapOf("has_job" to "true", "at_work" to "false"),
+            facts = mapOf("has_job" to "true", "at_work" to "false", "shift_active" to "true"),
             goals = listOf(NpcGoal("off_duty", 4, listOf(NpcCondition("at_work", "false"), NpcCondition("shift_active", "true", negated = true)))),
             actions = listOf(
                 NpcPlanAction(
