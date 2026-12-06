@@ -53,7 +53,7 @@ object NpcSimulation {
             serviceByNeed.mapNotNull { (need, service) ->
                 if (service !in location.services) return@mapNotNull null
                 val preconditions = mutableListOf(NpcCondition("location", location.id))
-                if (need == "social") preconditions += NpcCondition("has_company", "true")
+                if (need == "social") preconditions += NpcCondition("company_at_${location.id}", "true")
                 NpcPlanAction(
                     id = "service:${need}:${location.id}",
                     preconditions = preconditions,
@@ -91,7 +91,7 @@ object NpcSimulation {
                     other.locationId == npc.locationId
             }
             val updated = npc.copy(needs = advanceNeeds(npc.needs, location, company))
-            val facts = buildFacts(updated, company)
+            val facts = buildFacts(updated, npcs)
             val goals = buildGoals(updated, timeSlot, locations)
             val selected = NpcPlanner.choosePlan(facts, goals, actions)
                 ?: return@map updated.copy(currentGoalId = null, planActionIds = emptyList())
@@ -124,15 +124,22 @@ object NpcSimulation {
         }
     }
 
-    private fun buildFacts(npc: Npc, hasCompany: Boolean): Map<String, String> = mapOf(
-        "location" to npc.locationId,
-        "has_company" to hasCompany.toString(),
-        "need_hunger" to needBand(npc.needs.hunger),
-        "need_thirst" to needBand(npc.needs.thirst),
-        "need_fatigue" to needBand(npc.needs.fatigue),
-        "need_safety" to needBand(npc.needs.safety),
-        "need_social" to needBand(npc.needs.social)
-    )
+    private fun buildFacts(npc: Npc, npcs: List<Npc>): Map<String, String> {
+        val facts = mutableMapOf(
+            "location" to npc.locationId,
+            "need_hunger" to needBand(npc.needs.hunger),
+            "need_thirst" to needBand(npc.needs.thirst),
+            "need_fatigue" to needBand(npc.needs.fatigue),
+            "need_safety" to needBand(npc.needs.safety),
+            "need_social" to needBand(npc.needs.social)
+        )
+        npcs.asSequence()
+            .filter { it.id != npc.id && it.status != "dead" && it.status != "unconscious" }
+            .map { it.locationId }
+            .distinct()
+            .forEach { locationId -> facts["company_at_${locationId}"] = "true" }
+        return facts
+    }
 
     private fun buildGoals(
         npc: Npc,

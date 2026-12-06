@@ -55,7 +55,7 @@ class GameStorage(context:Context):SQLiteOpenHelper(context,"tower_of_life.db",n
    else emptyList()
   val mergedLocations=WorldSeed.locations.map { seed ->
    val saved=savedLocations.firstOrNull{it.id==seed.id}
-   if(saved==null) seed else saved.copy(exits=(saved.exits+seed.exits).distinct())
+   if(saved==null) seed else saved.copy(exits=(saved.exits+seed.exits).distinct(),services=(saved.services+seed.services).distinct())
   } + savedLocations.filter { old -> WorldSeed.locations.none{it.id==old.id} }
   root.add("locations",JsonParser.parseString(gson.toJson(mergedLocations)))
   return gson.fromJson(root,GameState::class.java)

@@ -54,6 +54,33 @@ class NpcSimulationTest {
         assertEquals(81, advanced.needs.hunger)
     }
 
+    @Test fun socialNeedRoutesNpcTowardAnotherResidentAndIsSatisfiedThere() {
+        val resident = Npc(
+            id = "resident",
+            name = "Житель",
+            role = "Житель",
+            locationId = "earth_market",
+            description = "",
+            greeting = ""
+        )
+        val lonely = Npc(
+            id = "lonely",
+            name = "Одинокий",
+            role = "Житель",
+            locationId = "earth_street",
+            description = "",
+            greeting = "",
+            needs = NpcNeeds(social = 80)
+        )
+
+        val advanced = NpcSimulation.advance(listOf(lonely, resident), WorldSeed.locations, 480, 540)
+        val moved = advanced.first { it.id == "lonely" }
+
+        assertEquals("earth_market", moved.locationId)
+        assertEquals(20, moved.needs.social)
+        assertEquals("need:social", moved.currentGoalId)
+    }
+
     @Test fun unreachableNeedServiceDoesNotTeleportNpc() {
         val isolated = Location(
             id = "isolated",
