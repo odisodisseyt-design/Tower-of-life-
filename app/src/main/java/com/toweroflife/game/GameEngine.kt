@@ -58,6 +58,12 @@ object GameEngine {
   }
  }
  private fun flag(s:GameState,k:String)=s.flags.any{it.key==k}
+ fun outsideMarketStock(s:GameState,id:String):Int {
+  val stored=s.flags.firstOrNull{it.key=="outside_stock_"+id}?.value?.toIntOrNull()
+  if(stored!=null)return stored.coerceAtLeast(0)
+  if(!flag(s,"outside_supply_disruption"))return 8
+  return when(id){"sandwich"->0;"bottled_water"->1;"power_bank"->0;"first_aid_kit"->1;else->0}
+ }
  private fun fitsInventory(items:List<Item>):Boolean =
   items.size<=20 && items.sumOf{it.weight*it.quantity}<=MAX_WEIGHT && items.sumOf{it.volume*it.quantity}<=MAX_VOLUME
  private fun addToInventory(items:List<Item>,item:Item):List<Item> {
@@ -230,16 +236,20 @@ object GameEngine {
   val catalogue=if(outsideShop)WorldSeed.outsideMarketItems else WorldSeed.starterItems+WorldSeed.marketItems
   val item=(if(buy)catalogue else catalogue+s.inventory).firstOrNull{it.id==id}?:return ActionResult(s,"Товар не найден.",false)
   val cost=item.value*amount
+  val stockKey="outside_stock_"+id
   if(buy) {
+   if(outsideShop && outsideMarketStock(s,id)<amount)return ActionResult(s,"В магазине недостаточно товара: доступно "+outsideMarketStock(s,id)+".",false)
    if(s.player.gold<cost)return ActionResult(s,"Недостаточно монет.",false)
    val inv=addToInventory(s.inventory,item.copy(quantity=amount))
    if(!fitsInventory(inv))return ActionResult(s,"Покупка не помещается в инвентарь: учитываются слоты, вес и объём.",false)
-   return ActionResult(log(s.copy(player=s.player.copy(gold=s.player.gold-cost),inventory=inv),"Покупка",item.name+" ×"+amount),"Куплено: "+item.name+" ×"+amount)
+   val flags=if(outsideShop)s.flags.filterNot{it.key==stockKey}+WorldFlag(stockKey,(outsideMarketStock(s,id)-amount).toString())else s.flags
+   return ActionResult(log(s.copy(player=s.player.copy(gold=s.player.gold-cost),inventory=inv,flags=flags),"Покупка",item.name+" ×"+amount),"Куплено: "+item.name+" ×"+amount)
   }
   val old=s.inventory.firstOrNull{it.id==id}?:return ActionResult(s,"У тебя нет такого предмета.",false)
   if(old.quantity<amount)return ActionResult(s,"Недостаточное количество.",false)
   val inv=if(old.quantity==amount)s.inventory-old else s.inventory.map{if(it.id==id)it.copy(quantity=it.quantity-amount)else it}
-  return ActionResult(log(s.copy(player=s.player.copy(gold=s.player.gold+cost/2),inventory=inv),"Продажа",item.name+" ×"+amount),"Продано: "+item.name)
+  val flags=if(outsideShop && WorldSeed.outsideMarketItems.any{it.id==id})s.flags.filterNot{it.key==stockKey}+WorldFlag(stockKey,(outsideMarketStock(s,id)+amount).coerceAtMost(8).toString())else s.flags
+  return ActionResult(log(s.copy(player=s.player.copy(gold=s.player.gold+cost/2),inventory=inv,flags=flags),"Продажа",item.name+" ×"+amount),"Продано: "+item.name)
  }
  private fun craft(s:GameState,recipe:String):ActionResult {
   if(s.player.locationId!="forge" && s.player.locationId!="inn") return ActionResult(s,"Для ремесла нужна кузница или подходящее рабочее место.",false)
@@ -410,15 +420,16 @@ object GameEngine {
    val daily=when(((newDay-1)%3).toInt()) {
     0 -> WorldBulletin("daily_perimeter_$newDay","Вход в Башню временно закрыт","Городские службы на сутки приостановили допуск посетителей через городской вход: на внешнем периметре проводится внеплановая проверка. Уже находящихся внутри Башни это не касается; выход из Башни остаётся доступен.","Городская служба безопасности","confirmed")
     1 -> WorldBulletin("daily_interviews_$newDay","Журналисты ищут вернувшихся из Башни","Несколько редакций объявили сбор свидетельств людей, покинувших Башню. Публикации очевидцев могут противоречить друг другу и требуют проверки.","Городские СМИ","confirmed")
-    else -> WorldBulletin("daily_materials_$newDay","Слухи о новой партии материалов","В торговых каналах обсуждают поступление неизвестных материалов, якобы вынесенных из Башни. Происхождение и свойства товара не подтверждены.","Непроверенные торговые объявления","rumor")
+    else -> WorldBulletin("daily_materials_$newDay","Перебои с поставками в городские магазины","Из-за задержки грузового транспорта магазин у входа в Башню получил не всю партию товара. Часть продуктов и аптечек временно отсутствует; продавец ожидает восстановления поставок.","Городская торговая сеть","confirmed")
    }
    daily
   } else null
   val news=if(bulletin==null)s.worldNews else (s.worldNews+bulletin).takeLast(20)
   val flags=if(bulletin==null)s.flags else {
-   val cleared=s.flags.filterNot{it.key=="tower_entry_restricted"}
+   val cleared=s.flags.filterNot{it.key=="tower_entry_restricted"||it.key=="outside_supply_disruption"||it.key.startsWith("outside_stock_")}
    val restriction=if(bulletin.id.startsWith("daily_perimeter_")) listOf(WorldFlag("tower_entry_restricted","1")) else emptyList()
-   cleared+WorldFlag("world_news_day_"+newDay,"1")+restriction
+   val supply=if(bulletin.id.startsWith("daily_materials_")) listOf(WorldFlag("outside_supply_disruption","1")) else emptyList()
+   cleared+WorldFlag("world_news_day_"+newDay,"1")+restriction+supply
   }
   return ActionResult(s.copy(player=updatedPlayer,worldMinutes=newTime,npcs=npcs,worldNews=news,flags=flags,gameOver=s.gameOver||hp<=0),"Время прошло.")
  }
