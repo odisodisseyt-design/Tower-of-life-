@@ -638,7 +638,7 @@ class GameEngineTest {
 
   repeat(12){state=GameEngine.perform(state,GameAction.Wait).state}
   assertEquals("earth_street",state.npcs.first{it.id=="irina_earth"}.locationId)
-  assertEquals("earth_street",state.npcs.first{it.id=="pavel_earth"}.locationId)
+  assertEquals("earth_transport",state.npcs.first{it.id=="pavel_earth"}.locationId)
   assertEquals("earth_market",state.npcs.first{it.id=="alina_earth"}.locationId)
   assertEquals("road_ravenholm",state.player.locationId)
  }
