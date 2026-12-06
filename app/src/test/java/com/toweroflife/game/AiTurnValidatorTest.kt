@@ -203,4 +203,33 @@ class AiTurnValidatorTest {
         assertEquals(100, state.player.health)
     }
 
+
+    @Test fun aiQuestLevelUpPreservesVitalityAndManaBonuses() {
+        val active = WorldSeed.quests.map { if (it.id == "threat") it.copy(status = "active") else it }
+        val state = GameState(
+            player = Player(
+                locationId = "ravenholm_gate",
+                experience = 95,
+                health = 80,
+                maxHealth = 125,
+                mana = 20,
+                maxMana = 47,
+                stats = Stats(vitality = 10, intelligence = 10, willpower = 7)
+            ),
+            quests = active,
+            flags = listOf(WorldFlag("beast_defeated", "1"))
+        )
+        val result = AiTurnValidator.apply(
+            state,
+            AiTurnProposal(questChanges = listOf(AiQuestDelta("threat", "completed")))
+        )
+        assertTrue(result is AiProposalResult.Accepted)
+        val updated = (result as AiProposalResult.Accepted).state.player
+        assertEquals(2, updated.level)
+        assertEquals(130, updated.maxHealth)
+        assertEquals(85, updated.health)
+        assertEquals(50, updated.maxMana)
+        assertEquals(23, updated.mana)
+    }
+
 }
