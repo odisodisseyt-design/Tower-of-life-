@@ -13,4 +13,5 @@ object AithenaNative {
     external fun createNpc(world: Long, id: Int, name: String, type: Int): Long
     external fun updateWorld(world: Long, gameHours: Float): Boolean
     external fun destroyWorld(world: Long)
+    external fun smokeTest(): Boolean
 }
