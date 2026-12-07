@@ -30,6 +30,15 @@ jobs:
       - name: Check out Aithena
         run: git clone --depth 1 --branch v2.0.2 https://github.com/sa-aris/aithena.git third_party/aithena
 
+      - name: Verify upstream C API on host
+        run: |
+          cmake -S third_party/aithena -B build-aithena-host \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DNPC_LUA_BRIDGE=OFF \
+            -DNPC_SHARED=ON
+          cmake --build build-aithena-host --parallel 2
+          ctest --test-dir build-aithena-host --output-on-failure
+
       - name: Configure Android arm64-v8a
         run: |
           cmake -S android-spike -B build-aithena-android \
@@ -54,3 +63,4 @@ jobs:
           grep -q "Java_com_tower_aithena_AithenaNative_createNpc" /tmp/aithena-symbols.txt
           grep -q "Java_com_tower_aithena_AithenaNative_updateWorld" /tmp/aithena-symbols.txt
           grep -q "Java_com_tower_aithena_AithenaNative_destroyWorld" /tmp/aithena-symbols.txt
+          grep -q "Java_com_tower_aithena_AithenaNative_smokeTest" /tmp/aithena-symbols.txt
