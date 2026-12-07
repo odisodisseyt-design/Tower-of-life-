@@ -36,3 +36,21 @@ Java_com_tower_aithena_AithenaNative_destroyWorld(
     auto* world = reinterpret_cast<NpcWorld*>(handle);
     if (world != nullptr) npc_world_destroy(world);
 }
+
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_tower_aithena_AithenaNative_smokeTest(JNIEnv*, jobject) {
+    auto* world = npc_world_create(8, 8);
+    if (world == nullptr) return JNI_FALSE;
+
+    NpcHandle npc = npc_create(world, 1, "Android smoke test", NPC_TYPE_GUARD);
+    if (npc == nullptr) {
+        npc_world_destroy(world);
+        return JNI_FALSE;
+    }
+
+    npc_set_position(npc, 2.0f, 2.0f);
+    npc_world_update(world, 0.1f);
+    npc_world_destroy(world);
+    return JNI_TRUE;
+}
