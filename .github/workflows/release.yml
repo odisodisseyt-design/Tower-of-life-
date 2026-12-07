@@ -9,9 +9,9 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Release tag to publish (for example v0.5.4)"
+        description: "Release tag to publish (for example v0.5.5)"
         required: true
-        default: "v0.5.4"
+        default: "v0.5.5"
 
 permissions:
   contents: write
@@ -21,7 +21,7 @@ jobs:
     if: >-
       github.event_name != 'push' ||
       startsWith(github.ref, 'refs/tags/') ||
-      github.event.head_commit.message == 'Release v0.5.4'
+      github.event.head_commit.message == 'Release v0.5.5'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -56,7 +56,7 @@ jobs:
           elif [[ "${GITHUB_REF}" == refs/tags/* ]]; then
             echo "tag=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
           else
-            echo "tag=v0.5.4" >> "$GITHUB_OUTPUT"
+            echo "tag=v0.5.5" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Publish GitHub Release with APK
@@ -69,9 +69,10 @@ jobs:
           body: |
             **Тестовая версия ${{ steps.release.outputs.tag }}.**
 
-            - Внешний мир получает ежедневные новости по ходу игрового времени, в том числе пока персонаж находится в Башне.
-            - Подтверждённые события и слухи имеют разные источники и статусы достоверности.
-            - Повествование ИИ выводится потоком с автопрокруткой и возможностью читать предыдущий текст.
+            - Расширен внешний мир: транспорт к Башне, временное ограничение входа по городскому событию и магазин с реальными запасами товаров.
+            - NPC внешнего мира получили независимые распорядки и движение по связанным маршрутам.
+            - Добавлена общая GOAP-симуляция NPC с потребностями, целями и сохранением текущих планов между игровыми тиками.
+            - Исправлены и покрыты тестами последствия событий, запасы магазина, расписания и маршруты NPC.
 
             APK собран с временной debug-подписью GitHub Actions.
             Android не установит его поверх APK с другой подписью. Перед обновлением экспортируйте сохранение, удалите предыдущую версию, установите этот APK и импортируйте сохранение.
