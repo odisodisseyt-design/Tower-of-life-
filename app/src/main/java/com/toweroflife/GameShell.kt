@@ -149,6 +149,7 @@ fun GameShell(storage:GameStorage,initial:GameState,export:(String)->Unit,openUr
   GameAction.WorkShift -> "Отработать смену"
   GameAction.TravelToTower -> "Доехать до входа в Башню"
   is GameAction.Talk -> "Поговорить с "+(state.npcs.firstOrNull{it.id==action.id}?.name?:action.id)
+  is GameAction.AdjustRelation -> "Взаимодействовать с "+(state.npcs.firstOrNull{it.id==action.id}?.name?:action.id)
   is GameAction.Attack -> "Атаковать противника"
   is GameAction.LearnSpell -> "Изучить заклинание"
   is GameAction.CastSpell -> "Применить заклинание"
