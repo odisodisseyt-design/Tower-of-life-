@@ -274,4 +274,44 @@ class AiTurnValidatorTest {
         assertTrue(updated.flags.any { it.key == "tower_entered" && it.value == "1" })
     }
 
+    @Test fun aiCannotAcceptQuestWithoutBeingAtTheQuestGiver() {
+        val original = GameState(player = Player(locationId = "road_ravenholm"))
+        val result = AiTurnValidator.apply(
+            original,
+            AiTurnProposal(questChanges = listOf(AiQuestDelta("cart", "active")))
+        )
+        assertTrue(result is AiProposalResult.Rejected)
+        assertEquals("available", original.quests.first { it.id == "cart" }.status)
+        assertEquals("available", (result as AiProposalResult.Rejected).let {
+            original.quests.first { quest -> quest.id == "cart" }.status
+        })
+    }
+
+    @Test fun aiQuestAcceptanceUsesTheEngineAndRequiresTheGiverNearby() {
+        val original = GameState(player = Player(locationId = "guild_hall"))
+        val result = AiTurnValidator.apply(
+            original,
+            AiTurnProposal(
+                narrative = "Сера объясняет условия поручения.",
+                outcome = "success",
+                questChanges = listOf(AiQuestDelta("cart", "active"))
+            )
+        )
+        assertTrue(result is AiProposalResult.Accepted)
+        val updated = (result as AiProposalResult.Accepted).state
+        assertEquals("active", updated.quests.first { it.id == "cart" }.status)
+        assertTrue(updated.journal.any { it.title.contains("Принято задание") })
+    }
+
+    @Test fun aiCannotFailQuestByChangingItsStatusDirectly() {
+        val active = WorldSeed.quests.map { if (it.id == "cart") it.copy(status = "active") else it }
+        val original = GameState(player = Player(locationId = "guild_hall"), quests = active)
+        val result = AiTurnValidator.apply(
+            original,
+            AiTurnProposal(questChanges = listOf(AiQuestDelta("cart", "failed")))
+        )
+        assertTrue(result is AiProposalResult.Rejected)
+        assertEquals("active", original.quests.first { it.id == "cart" }.status)
+    }
+
 }
