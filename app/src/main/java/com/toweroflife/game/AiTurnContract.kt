@@ -143,75 +143,50 @@ object AiTurnValidator {
         }
         baseState = questState
 
-        var player = baseState.player
-        var inventory = baseState.inventory
-        var npcs = baseState.npcs
-        var quests = baseState.quests
-        var flags = baseState.flags
-
-        val positiveInventory = proposal.inventory.filter { it.quantityDelta > 0 }
-        val negativeInventory = proposal.inventory.filter { it.quantityDelta < 0 }
-        if (positiveInventory.isNotEmpty()) {
-            if (player.locationId != "market_square" || negativeInventory.isNotEmpty())
-                return AiProposalResult.Rejected("Предметы можно купить только на рынке; нельзя получать их из воздуха.")
-            val cost = positiveInventory.sumOf { change ->
-                val item = WorldSeed.marketItems.firstOrNull { it.id == change.itemId }
-                    ?: return AiProposalResult.Rejected("Этот предмет нельзя купить в текущем каталоге.")
-                item.value * change.quantityDelta
-            }
-            if (proposal.goldDelta != -cost)
-                return AiProposalResult.Rejected("Покупка должна списывать точную стоимость предметов.")
-        } else if (proposal.goldDelta > 0) {
-            if (player.locationId != "market_square" || negativeInventory.isEmpty())
-                return AiProposalResult.Rejected("Золото нельзя создавать без подтверждённой продажи на рынке.")
-            val proceeds = negativeInventory.sumOf { change ->
-                val item = inventory.firstOrNull { it.id == change.itemId }
-                    ?: return AiProposalResult.Rejected("Нельзя продать отсутствующий предмет.")
-                (item.value * -change.quantityDelta) / 2
-            }
-            if (proposal.goldDelta != proceeds)
-                return AiProposalResult.Rejected("Выручка от продажи не совпадает с ценой предметов.")
-        } else if (proposal.goldDelta < 0 && positiveInventory.isEmpty()) {
-            return AiProposalResult.Rejected("Списание золота без покупки не подтверждено.")
-        }
-
-        if (proposal.playerHealthDelta > 0) {
-            val healingAvailable = negativeInventory.sumOf { change ->
-                val item = inventory.firstOrNull { it.id == change.itemId }
-                    ?: return@sumOf 0
-                item.healing * minOf(-change.quantityDelta, item.quantity)
-            }
-            if (proposal.playerHealthDelta > healingAvailable)
-                return AiProposalResult.Rejected("Восстановление здоровья требует расходуемого лечебного предмета или действия движка.")
-        }
-
-        val newGold = player.gold + proposal.goldDelta
-        if (newGold < 0) return AiProposalResult.Rejected("Недостаточно золота.")
-        val newHealth = (player.health + proposal.playerHealthDelta).coerceIn(0, player.maxHealth)
-        player = player.copy(gold = newGold, health = newHealth, alive = player.alive && newHealth > 0)
-        // Enemy health and death are exclusively owned by GameEngine.
-        val enemy = baseState.enemy
-
+        var actionState = baseState
         for (change in proposal.inventory) {
             if (change.itemId.isBlank() || change.quantityDelta == 0 ||
                 change.quantityDelta !in -MAX_STACK_DELTA..MAX_STACK_DELTA)
                 return AiProposalResult.Rejected("Некорректное изменение инвентаря.")
-            val existing = inventory.firstOrNull { it.id == change.itemId }
-            if (change.quantityDelta < 0 && (existing == null || existing.quantity < -change.quantityDelta))
-                return AiProposalResult.Rejected("Предмет отсутствует или его недостаточно.")
-            if (change.quantityDelta > 0) {
-                val template = WorldSeed.marketItems.firstOrNull { it.id == change.itemId }
-                    ?: return AiProposalResult.Rejected("ИИ не может создавать предметы или выдавать добычу без подтверждённого источника.")
-                if (existing == null) inventory = inventory + template.copy(quantity = change.quantityDelta)
-                else inventory = inventory.map { if (it.id == change.itemId) it.copy(quantity = it.quantity + change.quantityDelta) else it }
-            } else {
-                inventory = if (existing!!.quantity == -change.quantityDelta) inventory - existing
-                    else inventory.map { if (it.id == change.itemId) it.copy(quantity = it.quantity + change.quantityDelta) else it }
+
+            val beforeQuantity = actionState.inventory.firstOrNull { it.id == change.itemId }?.quantity ?: 0
+            val action = when {
+                change.quantityDelta > 0 && actionState.player.locationId in setOf("market_square", "earth_market") ->
+                    GameAction.Buy(change.itemId, change.quantityDelta)
+                change.quantityDelta > 0 && change.itemId == "moon_mint" ->
+                    GameAction.Pickup("moon_mint")
+                change.quantityDelta > 0 ->
+                    GameAction.Pickup("loot")
+                proposal.goldDelta > 0 ->
+                    GameAction.Sell(change.itemId, -change.quantityDelta)
+                proposal.playerHealthDelta > 0 ->
+                    GameAction.Use(change.itemId)
+                else ->
+                    return AiProposalResult.Rejected("Предмет нельзя удалить без подтверждённой продажи или использования.")
             }
+            val result = GameEngine.perform(actionState, action)
+            if (!result.success)
+                return AiProposalResult.Rejected("Операция с предметом отклонена движком: " + result.message)
+
+            val afterQuantity = result.state.inventory.firstOrNull { it.id == change.itemId }?.quantity ?: 0
+            if (afterQuantity - beforeQuantity != change.quantityDelta)
+                return AiProposalResult.Rejected("Игровой движок не подтвердил указанное количество предмета.")
+            actionState = result.state
         }
-        if (inventory.size > 20 || inventory.sumOf { it.weight * it.quantity } > 18.0 ||
-            inventory.sumOf { it.volume * it.quantity } > 22.0)
-            return AiProposalResult.Rejected("Изменения превышают вместимость инвентаря.")
+
+        val actualGoldDelta = actionState.player.gold - baseState.player.gold
+        if (actualGoldDelta != proposal.goldDelta)
+            return AiProposalResult.Rejected("Изменение золота не совпадает с результатом торговли в игровом движке.")
+        val actualHealthDelta = actionState.player.health - baseState.player.health
+        if (actualHealthDelta != proposal.playerHealthDelta)
+            return AiProposalResult.Rejected("Изменение здоровья не совпадает с результатом использования предмета.")
+        if ((proposal.goldDelta < 0 && proposal.inventory.none { it.quantityDelta > 0 }) ||
+            (proposal.goldDelta > 0 && proposal.inventory.none { it.quantityDelta < 0 }))
+            return AiProposalResult.Rejected("Изменение золота должно подтверждаться покупкой или продажей.")
+
+        baseState = actionState
+        var npcs = baseState.npcs
+        var flags = baseState.flags
 
         for (change in proposal.npcRelations) {
             if (change.delta !in -10..10) return AiProposalResult.Rejected("Недопустимое изменение отношения NPC.")
@@ -245,7 +220,7 @@ object AiTurnValidator {
             JournalEntry("memory_" + now + "_" + index, "Память мира", note, now)
         }
         val updated = baseState.copy(
-            player = player, inventory = inventory, npcs = npcs, quests = quests, flags = flags, enemy = enemy, gameOver = baseState.gameOver || !player.alive,
+            npcs = npcs, flags = flags,
             discovered = (baseState.discovered + listOfNotNull(proposal.locationId)).distinct(),
             journal = (journal + memoryEntries).takeLast(300),
             turn = if (baseState.turn > state.turn) baseState.turn else baseState.turn + 1
