@@ -20,7 +20,7 @@ class AiProviderStreamingTest {
     }
 
     @Test fun keepsAlreadyDecodedTextWhenTheNextEscapeIsIncomplete() {
-        val partial = """{"narrative":"Часть текста\\""""
+        val partial = """{"narrative":"Часть текста""" + "\\"
         assertEquals("Часть текста", extractNarrativePrefix(partial))
     }
 }
