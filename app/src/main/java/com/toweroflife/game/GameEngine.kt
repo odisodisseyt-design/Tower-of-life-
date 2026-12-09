@@ -10,6 +10,7 @@ sealed class GameAction {
  data object WorkShift:GameAction()
  data object TravelToTower:GameAction()
  data class Talk(val id:String):GameAction()
+ data class AdjustRelation(val id:String,val delta:Int):GameAction()
  data class AcceptQuest(val id:String):GameAction()
  data class CompleteQuest(val id:String):GameAction()
  data class Pickup(val id:String):GameAction()
@@ -40,6 +41,7 @@ object GameEngine {
    GameAction.WorkShift -> workShift(s)
    GameAction.TravelToTower -> travelToTower(s)
    is GameAction.Talk -> talk(s,a.id)
+   is GameAction.AdjustRelation -> adjustRelation(s,a.id,a.delta)
    is GameAction.AcceptQuest -> accept(s,a.id)
    is GameAction.CompleteQuest -> complete(s,a.id)
    is GameAction.Pickup -> pickup(s,a.id)
@@ -185,6 +187,17 @@ object GameEngine {
   val relationGain=1+(socialRank-1).coerceAtMost(4)
   val n=log(s.copy(player=train(s.player,"social","Общение"),npcs=s.npcs.map{if(it.id==id)it.copy(relation=(it.relation+relationGain).coerceIn(-100,100))else it}),"Разговор: "+npc.name,msg)
   return ActionResult(n,msg)
+ }
+ private fun adjustRelation(s:GameState,id:String,delta:Int):ActionResult {
+  if(delta !in -10..10 || delta==0) return ActionResult(s,"Недопустимое изменение отношения.",false)
+  val npc=s.npcs.firstOrNull{it.id==id&&it.locationId==s.player.locationId}
+   ?: return ActionResult(s,"Этого персонажа нет рядом.",false)
+  if(npc.status=="dead" || npc.status=="unconscious")
+   return ActionResult(s,"Этот персонаж сейчас не может взаимодействовать.",false)
+  val relation=(npc.relation+delta).coerceIn(-100,100)
+  val updated=s.copy(npcs=s.npcs.map{if(it.id==id)it.copy(relation=relation)else it})
+  val message="Отношение "+npc.name+" изменилось на "+(relation-npc.relation)+"."
+  return ActionResult(log(updated,"Социальное взаимодействие: "+npc.name,message),message)
  }
  private fun accept(s:GameState,id:String):ActionResult {
   val q=s.quests.firstOrNull{it.id==id&&it.status=="available"} ?: return ActionResult(s,"Задание недоступно.",false)
