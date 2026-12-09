@@ -11,7 +11,7 @@ class AiProviderStreamingTest {
     }
 
     @Test fun decodesJsonEscapesInNarrative() {
-        val json = """{"outcome":"success","narrative":"Он сказал: \"стой\"\\nДверь закрылась: \\u0417\\u0430\\u043a\\u0440\\u044b\\u0442\\u043e"}"""
+        val json = """{"outcome":"success","narrative":"Он сказал: \"стой\"\nДверь закрылась: \u0417\u0430\u043a\u0440\u044b\u0442\u043e"}"""
         assertEquals("Он сказал: \"стой\"\nДверь закрылась: Закрыто", extractNarrativePrefix(json))
     }
 
