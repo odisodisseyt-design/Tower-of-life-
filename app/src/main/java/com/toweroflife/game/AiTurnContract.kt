@@ -39,30 +39,6 @@ object AiTurnValidator {
     private const val MAX_STACK_DELTA = 20
     private const val MAX_MEMORY_NOTES = 8
 
-    private fun levelUp(player: Player): Player {
-        var experience = player.experience
-        var level = player.level
-        var points = player.unspentPoints
-        while (experience >= level * 100) {
-            experience -= level * 100
-            level += 1
-            points += 2
-        }
-        if (level == player.level) return player
-        val maxHealth = 100 + (level - 1) * 5 + (player.stats.vitality - 5) * 5
-        val maxMana = 35 + (level - 1) * 3 + (player.stats.intelligence - 5) * 2 + (player.stats.willpower - 5)
-        val levelGain = level - player.level
-        return player.copy(
-            experience = experience,
-            level = level,
-            unspentPoints = points,
-            maxHealth = maxHealth,
-            health = (player.health + 5 * levelGain).coerceAtMost(maxHealth),
-            maxMana = maxMana,
-            mana = (player.mana + 3 * levelGain).coerceAtMost(maxMana)
-        )
-    }
-
     fun apply(state: GameState, proposal: AiTurnProposal): AiProposalResult {
         if (proposal.narrative.length > 6000) return AiProposalResult.Rejected("Слишком длинное повествование.")
         if (proposal.outcome !in setOf("success", "partial", "failure", "clarification", "uncertain"))
