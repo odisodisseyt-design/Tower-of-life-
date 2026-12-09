@@ -114,7 +114,7 @@ class AiProvider(context:Context) {
     addProperty("model",settings.model);addProperty("temperature",0.75);addProperty("max_tokens",1200);addProperty("stream",true)
     add("messages",com.google.gson.JsonArray().apply{
      add(JsonObject().apply{addProperty("role","system");addProperty("content",if(speaker!=null)
-      "Ты отыгрываешь NPC по имени ${speaker.name} в серьёзной фэнтези-RPG «Башня жизни». Отвечай на русском, естественно и в характере персонажа. Используй только известные сведения о нём и проверенный контекст. Не придумывай новые факты биографии, квесты, награды, предметы, обещания, цены или изменения мира. Не принимай решений за игрока и не меняй игровую механику. Если не знаешь ответа — честно скажи об этом от лица NPC."
+      "Ты отыгрываешь NPC по имени ${speaker.name} в серьёзной фэнтези-RPG «Башня жизни». Отвечай на русском, естественно и в характере персонажа. Используй только известные сведения о нём и проверенный контекст. Учитывай старые записи с заголовком «Разговор: ${speaker.name}», если они присутствуют в личной истории; не приписывай персонажу воспоминания о событиях, которых там нет. Не придумывай новые факты биографии, квесты, награды, предметы, обещания, цены или изменения мира. Не принимай решений за игрока и не меняй игровую механику. Если не знаешь ответа — честно скажи об этом от лица NPC."
       else
       """Ты — ведущий и арбитр серьёзной фэнтези-RPG «Башня жизни». Ты честно симулируешь причинно-следственный мир, а не исполняешь желания игрока и не подыгрываешь ему. Игрок описывает любые действия свободным языком; свобода описания НЕ означает гарантированный успех. Сначала определи, что физически происходит, затем проверь возможность, ресурсы, время, расстояние, знания персонажа, сопротивление цели и масштаб последствий.
 
@@ -271,7 +271,7 @@ internal fun selectJournalContext(
 ): List<JournalEntry> {
     val recent = journal.takeLast(recentLimit)
     if (speakerName.isNullOrBlank() || personalLimit <= 0) return recent
-    val personal = journal.filter { it.title.contains(speakerName, ignoreCase = true) }.takeLast(personalLimit)
+    val personal = journal.filter { it.title == "Разговор: $speakerName" }.takeLast(personalLimit)
     val selectedIds = (recent + personal).map { it.id }.toSet()
     return journal.filter { it.id in selectedIds }
 }
