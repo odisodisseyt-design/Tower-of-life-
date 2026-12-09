@@ -410,4 +410,16 @@ class AiTurnValidatorTest {
         assertEquals("Игрок однажды видел странный знак.", note.text)
     }
 
+    @Test fun failedOrClarificationTurnsCannotWritePersistentMemory() {
+        for (outcome in listOf("failure", "clarification")) {
+            val original = GameState()
+            val result = AiTurnValidator.apply(original, AiTurnProposal(
+                outcome = outcome,
+                memoryNotes = listOf("Неподтверждённое событие.")
+            ))
+            assertTrue(result is AiProposalResult.Rejected)
+            assertTrue(original.journal.isEmpty())
+        }
+    }
+
 }
