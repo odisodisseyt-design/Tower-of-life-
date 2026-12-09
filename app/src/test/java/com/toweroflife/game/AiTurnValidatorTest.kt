@@ -232,4 +232,46 @@ class AiTurnValidatorTest {
         assertEquals(23, updated.mana)
     }
 
+    @Test fun aiMovementUsesEngineTimeAndRecordsTheTransition() {
+        val original = GameState()
+        val result = AiTurnValidator.apply(
+            original,
+            AiTurnProposal(
+                narrative = "Ты подходишь к воротам.",
+                outcome = "success",
+                locationId = "ravenholm_gate"
+            )
+        )
+
+        assertTrue(result is AiProposalResult.Accepted)
+        val updated = (result as AiProposalResult.Accepted).state
+        assertEquals("ravenholm_gate", updated.player.locationId)
+        assertEquals(original.worldMinutes + 10, updated.worldMinutes)
+        assertEquals(original.turn + 1, updated.turn)
+        assertTrue(updated.journal.any { it.title.startsWith("Переход:") })
+    }
+
+    @Test fun aiCannotTeleportAcrossDisconnectedLocations() {
+        val result = AiTurnValidator.apply(
+            GameState(),
+            AiTurnProposal(narrative = "Ты оказываешься в лесу.", outcome = "success", locationId = "deep_forest")
+        )
+
+        assertTrue(result is AiProposalResult.Rejected)
+    }
+
+    @Test fun aiTowerEntryUsesTheDedicatedEngineTransition() {
+        val original = GameState(player = Player(locationId = "earth_tower_entrance"))
+        val result = AiTurnValidator.apply(
+            original,
+            AiTurnProposal(narrative = "Город остаётся за спиной.", outcome = "success", locationId = "road_ravenholm")
+        )
+
+        assertTrue(result is AiProposalResult.Accepted)
+        val updated = (result as AiProposalResult.Accepted).state
+        assertEquals("road_ravenholm", updated.player.locationId)
+        assertEquals(original.worldMinutes + 10, updated.worldMinutes)
+        assertTrue(updated.flags.any { it.key == "tower_entered" && it.value == "1" })
+    }
+
 }
