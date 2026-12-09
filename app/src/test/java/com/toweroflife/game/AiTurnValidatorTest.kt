@@ -100,8 +100,9 @@ class AiTurnValidatorTest {
             )
         )
         assertTrue(result is AiProposalResult.Accepted)
-        assertEquals(5, (result as AiProposalResult.Accepted).state.npcs.first { it.id == "marek" }.relation)
-        assertTrue(result.state.journal.any { it.title == "Социальное взаимодействие: Марек" })
+        val accepted = result as AiProposalResult.Accepted
+        assertEquals(5, accepted.state.npcs.first { it.id == "marek" }.relation)
+        assertTrue(accepted.state.journal.any { it.title == "Социальное взаимодействие: Марек" })
     }
 
     @Test fun aiCannotChangeNpcRelationWhileMoving() {
