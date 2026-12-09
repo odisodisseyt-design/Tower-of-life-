@@ -97,23 +97,38 @@ object AiTurnValidator {
             (proposal.narrative.isBlank() || proposal.outcome !in setOf("success", "partial") || proposal.locationId != null))
             return AiProposalResult.Rejected("Изменение отношения требует описанного успешного взаимодействия без перемещения.")
 
-        var player = state.player
-        var inventory = state.inventory
-        var npcs = state.npcs
-        var quests = state.quests
-        var flags = state.flags
-
+        // AI-proposed movement must use the deterministic engine so it costs time,
+        // advances NPC schedules, discovers locations and triggers real encounters.
+        var baseState = state
         if (proposal.locationId != null) {
-            val current = state.locations.firstOrNull { it.id == player.locationId }
-                ?: return AiProposalResult.Rejected("Текущее место не найдено.")
             val destination = state.locations.firstOrNull { it.id == proposal.locationId }
                 ?: return AiProposalResult.Rejected("Неизвестная локация.")
-            if (destination.id != current.id && destination.id !in current.exits)
-                return AiProposalResult.Rejected("Переход не подтверждён картой мира.")
-            if (state.enemy != null && destination.id != current.id)
-                return AiProposalResult.Rejected("Нельзя менять локацию во время боя.")
-            player = player.copy(locationId = destination.id)
+            if (destination.id != state.player.locationId) {
+                val moveResult = when {
+                    state.player.locationId == "earth_tower_entrance" && destination.id == "road_ravenholm" ->
+                        GameEngine.perform(state, GameAction.EnterTower)
+                    state.player.locationId == "tower_exit" && destination.region.startsWith("Земля") ->
+                        GameEngine.perform(state, GameAction.ExitTower)
+                    else -> GameEngine.perform(state, GameAction.Move(destination.id))
+                }
+                if (!moveResult.success)
+                    return AiProposalResult.Rejected("Перемещение отклонено движком: " + moveResult.message)
+                if (moveResult.state.player.locationId != destination.id)
+                    return AiProposalResult.Rejected("Движок не подтвердил запрошенный переход.")
+                baseState = moveResult.state
+                if (baseState.enemy != null &&
+                    (proposal.goldDelta != 0 || proposal.inventory.isNotEmpty() ||
+                     proposal.npcRelations.isNotEmpty() || proposal.questChanges.isNotEmpty() ||
+                     proposal.worldFacts.isNotEmpty()))
+                    return AiProposalResult.Rejected("После начала столкновения другие изменения хода запрещены.")
+            }
         }
+
+        var player = baseState.player
+        var inventory = baseState.inventory
+        var npcs = baseState.npcs
+        var quests = baseState.quests
+        var flags = baseState.flags
 
         val positiveInventory = proposal.inventory.filter { it.quantityDelta > 0 }
         val negativeInventory = proposal.inventory.filter { it.quantityDelta < 0 }
@@ -131,7 +146,7 @@ object AiTurnValidator {
             if (player.locationId != "market_square" || negativeInventory.isEmpty())
                 return AiProposalResult.Rejected("Золото нельзя создавать без подтверждённой продажи на рынке.")
             val proceeds = negativeInventory.sumOf { change ->
-                val item = state.inventory.firstOrNull { it.id == change.itemId }
+                val item = inventory.firstOrNull { it.id == change.itemId }
                     ?: return AiProposalResult.Rejected("Нельзя продать отсутствующий предмет.")
                 (item.value * -change.quantityDelta) / 2
             }
@@ -156,7 +171,7 @@ object AiTurnValidator {
         val newHealth = (player.health + proposal.playerHealthDelta).coerceIn(0, player.maxHealth)
         player = player.copy(gold = newGold, health = newHealth, alive = player.alive && newHealth > 0)
         // Enemy health and death are exclusively owned by GameEngine.
-        val enemy = state.enemy
+        val enemy = baseState.enemy
 
         for (change in proposal.inventory) {
             if (change.itemId.isBlank() || change.quantityDelta == 0 ||
@@ -244,11 +259,11 @@ object AiTurnValidator {
         val memoryEntries = notes.mapIndexed { index, note ->
             JournalEntry("memory_" + now + "_" + index, "Память мира", note, now)
         }
-        val updated = state.copy(
-            player = player, inventory = inventory, npcs = npcs, quests = quests, flags = flags, enemy = enemy, gameOver = state.gameOver || !player.alive,
-            discovered = (state.discovered + listOfNotNull(proposal.locationId)).distinct(),
+        val updated = baseState.copy(
+            player = player, inventory = inventory, npcs = npcs, quests = quests, flags = flags, enemy = enemy, gameOver = baseState.gameOver || !player.alive,
+            discovered = (baseState.discovered + listOfNotNull(proposal.locationId)).distinct(),
             journal = (journal + memoryEntries).takeLast(300),
-            turn = state.turn + 1
+            turn = if (baseState.turn > state.turn) baseState.turn else baseState.turn + 1
         )
         return AiProposalResult.Accepted(updated)
     }
