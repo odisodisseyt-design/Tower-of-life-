@@ -379,7 +379,11 @@ fun GameShell(storage:GameStorage,initial:GameState,export:(String)->Unit,openUr
       if(showLatestButton) TextButton(onClick={
        followJournal=true
        showLatestButton=false
-       coroutineScope.launch { journalScrollState.animateScrollTo(journalScrollState.maxValue) }
+       coroutineScope.launch {
+        autoScrolling=true
+        try { journalScrollState.animateScrollTo(journalScrollState.maxValue) }
+        finally { autoScrolling=false;followJournal=true;showLatestButton=false }
+       }
       }) { Text("К ПОСЛЕДНЕМУ СООБЩЕНИЮ",color=Color(0xFFE2BD78),fontSize=10.sp) }
       if(aiNarrationError.isNotBlank()) Text(aiNarrationError,color=Color(0xFFE0A18E),fontSize=10.sp,lineHeight=14.sp,modifier=Modifier.padding(vertical=6.dp))
       if(activeConversationNpcId!=null) {
