@@ -17,6 +17,7 @@ android {
   applicationId = "com.toweroflife"
   minSdk = 26
   targetSdk = 35
+  testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   versionCode = 10
   versionName = "0.5.4"
  }
@@ -66,5 +67,7 @@ dependencies {
  implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
  implementation("com.google.code.gson:gson:2.11.0")
  testImplementation("junit:junit:4.13.2")
+ androidTestImplementation("androidx.test.ext:junit:1.2.1")
+ androidTestImplementation("androidx.test:runner:1.6.2")
  debugImplementation("androidx.compose.ui:ui-tooling")
 }
