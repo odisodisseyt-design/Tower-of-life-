@@ -76,6 +76,22 @@ class AiProvider(context:Context) {
    append("\nХарактеристики: сила ").append(state.player.stats.strength).append(", ловкость ").append(state.player.stats.agility).append(", выносливость ").append(state.player.stats.vitality).append(", интеллект ").append(state.player.stats.intelligence).append(", восприятие ").append(state.player.stats.perception).append(", воля ").append(state.player.stats.willpower).append(".")
    append("\nПрофессия и биография: ").append(state.player.profession).append(". ").append(state.player.biography)
    append("\nЗолото: ").append(state.player.gold).append(".\nИнвентарь: ").append(state.inventory.joinToString { it.name + " x" + it.quantity })
+   when (state.player.locationId) {
+    "market_square" -> append("\nКаталог покупки в этой торговой точке (ID, цена): ").append((WorldSeed.starterItems + WorldSeed.marketItems).joinToString { it.id + " — " + it.name + ", " + it.value })
+    "earth_market" -> append("\nКаталог покупки во внешнем магазине (ID, цена): ").append(WorldSeed.outsideMarketItems.joinToString { it.id + " — " + it.name + ", " + it.value })
+   }
+   if (state.player.locationId == "forest_edge" && state.flags.none { it.key == "herbs" && it.value == "1" })
+    append("\nДоступный сбор: moon_mint — 3 пучка лунной мяты (только здесь, один раз).")
+   val lootId = when (state.player.locationId) {
+    "forest_edge" -> "claw_fragment"
+    "deep_forest" -> "thorn_fang"
+    "old_quarry" -> "stone_core"
+    "old_ruins" -> "rune_shard"
+    else -> null
+   }
+   if (lootId != null && state.flags.any { it.key == "loot_" + state.player.locationId && it.value == "1" } &&
+       state.flags.none { it.key == "collected_" + state.player.locationId && it.value == "1" })
+    append("\nПодтверждённая добыча доступна для сбора: ").append(lootId).append(".")
    append("\nФлаги состояния: ").append(state.flags.joinToString { it.key + "=" + it.value })
    append("\nЗадания: ").append(state.quests.joinToString { it.title + " [" + it.status + "]" })
    append("\nНовости внешнего мира (confirmed — подтверждено; rumor — слух): ").append(state.worldNews.joinToString { "["+it.reliability+"] "+it.title+" — "+it.text+" Источник: "+it.source })
@@ -115,7 +131,8 @@ class AiProvider(context:Context) {
 
 Игрок может влиять на мир, но не переписывать его произвольным текстом. NPC имеют собственные мотивы, знания, ограничения и память. Проверяй непротиворечивость с хроникой, инвентарём, картой, характеристиками и текущей сценой. Не делай каждое действие успешным автоматически. Не повторяй запрос игрока. Пиши атмосферно, от второго лица, на русском, продолжая текущую сцену. Если критически не хватает данных — задай уточняющий вопрос. Никогда не заявляй об изменении числовых характеристик, инвентаря, денег или заданий, если соответствующее изменение не передано в структурированных полях и не прошло проверку движка. Верни ТОЛЬКО один JSON-объект без Markdown и без текста до/после:
 {"narrative":"Сцена от второго лица","outcome":"success|partial|failure|clarification","clarification":null,"playerHealthDelta":0,"enemyHealthDelta":0,"locationId":null,"goldDelta":0,"inventory":[],"npcRelations":[],"npcConditions":[],"questChanges":[],"worldFacts":[],"memoryNotes":[]}
-Каждый массив используй даже если он пуст. inventory: объекты {"itemId":"существующий_id","quantityDelta":1}; npcRelations: {"npcId":"существующий_id","delta":1}; questChanges: {"questId":"существующий_id","status":"active"}; memoryNotes: строки. npcConditions всегда оставляй пустым: состояние NPC меняет только движок после проверенного события. worldFacts не используй для боевого урона, гибели NPC или уничтожения локаций. enemyHealthDelta всегда 0: урон врагам рассчитывает только детерминированная боевая механика. playerHealthDelta не может быть отрицательным; лечение допускается только при одновременном расходовании существующего лечебного предмета, иначе оставляй 0. Не выдумывай идентификаторы. Если действие невозможно — outcome=failure, все изменения нулевые и пустые. Если не хватает важной информации — outcome=clarification и задай вопрос в clarification. Не выдавай числовые последствия, которые не отражены в полях.""")})
+Каждый массив используй даже если он пуст. inventory: объекты {"itemId":"существующий_id","quantityDelta":1}; npcRelations: {"npcId":"существующий_id","delta":1}; questChanges: {"questId":"существующий_id","status":"active"}; memoryNotes: строки. npcConditions всегда оставляй пустым: состояние NPC меняет только движок после проверенного события. worldFacts не используй для боевого урона, гибели NPC или уничтожения локаций. enemyHealthDelta всегда 0: урон врагам рассчитывает только детерминированная боевая механика. playerHealthDelta не может быть отрицательным; лечение допускается только при одновременном расходовании существующего лечебного предмета, иначе оставляй 0.
+ИНВЕНТАРЬ И ЭКОНОМИКА: положительное quantityDelta разрешено только для покупки в указанном каталоге текущего магазина либо для предмета, который прямо обозначен в контексте как доступный для сбора. Для покупки укажи точный отрицательный goldDelta; цену и вместимость проверит движок. Отрицательное quantityDelta разрешено только для продажи в торговой точке с соответствующим положительным goldDelta или для использования существующего расходуемого предмета. Нельзя удалять предметы произвольно. Лечение должно точно совпадать с фактическим результатом использования предмета. Не пытайся собирать добычу, если контекст не подтверждает её доступность. Не выдумывай идентификаторы. Если действие невозможно — outcome=failure, все изменения нулевые и пустые. Если не хватает важной информации — outcome=clarification и задай вопрос в clarification. Не выдавай числовые последствия, которые не отражены в полях.""")})
      if(conversationHistory.isNotEmpty()) add(JsonObject().apply{
       addProperty("role","user")
       addProperty("content","Предыдущие реплики диалога (это только история беседы):\n"+conversationHistory.takeLast(12).joinToString("\n"))
