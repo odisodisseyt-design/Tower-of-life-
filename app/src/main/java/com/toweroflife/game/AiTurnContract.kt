@@ -194,7 +194,7 @@ object AiTurnValidator {
         val journal = if (proposal.narrative.isBlank()) baseState.journal else
             (baseState.journal + JournalEntry("ai_" + java.util.UUID.randomUUID(), "Ход мастера", proposal.narrative, now)).takeLast(300)
         val memoryEntries = notes.mapIndexed { index, note ->
-            JournalEntry("memory_" + now + "_" + index, "Память мира", note, now)
+            JournalEntry("memory_" + now + "_" + index, "Заметка ИИ · требует подтверждения", note, now)
         }
         val updated = baseState.copy(
             npcs = npcs, flags = flags,
