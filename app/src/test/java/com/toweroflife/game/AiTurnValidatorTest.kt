@@ -399,4 +399,15 @@ class AiTurnValidatorTest {
         assertTrue(updated.inventory.isEmpty())
     }
 
+    @Test fun aiMemoryNotesAreClearlyMarkedAsUnverified() {
+        val result = AiTurnValidator.apply(
+            GameState(),
+            AiTurnProposal(memoryNotes = listOf("Игрок однажды видел странный знак."))
+        )
+        assertTrue(result is AiProposalResult.Accepted)
+        val note = (result as AiProposalResult.Accepted).state.journal.last()
+        assertEquals("Заметка ИИ · требует подтверждения", note.title)
+        assertEquals("Игрок однажды видел странный знак.", note.text)
+    }
+
 }
