@@ -82,7 +82,8 @@ class AiProvider(context:Context) {
    append("\nNPC рядом: ").append(state.npcs.filter { it.locationId == state.player.locationId }.joinToString { it.name + " — " + it.role + "; состояние: " + (it.status ?: "здоров") + "; отношение: " + it.relation + "; " + it.description })
    append("\nВсе известные NPC (ID, локация, состояние): ").append(state.npcs.joinToString { it.id + " — " + it.name + " @ " + it.locationId + " [" + (it.status ?: "здоров") + "]" })
    append("\nРазрушенные места: ").append(state.flags.filter { it.key.startsWith("ai_location_") && it.key.endsWith("_destroyed") && it.value == "1" }.joinToString { it.key.removePrefix("ai_location_").removeSuffix("_destroyed") })
-   append("\nДоступные выходы: ").append(place?.exits.orEmpty().mapNotNull { id -> state.locations.firstOrNull { it.id == id }?.name }.joinToString())
+   append("\nТекущая локация ID: ").append(place?.id ?: state.player.locationId)
+   append("\nПрямые выходы (перемещаться можно только в эти соседние локации; формат ID — название): ").append(formatReachableExits(place?.exits.orEmpty(), state.locations.associate { it.id to it.name }))
    append("\nПоследняя хроника мира:\\n")
    append(state.journal.takeLast(35).joinToString("\\n") { "[" + it.title + "] " + it.text }.take(12000))
    speaker?.let {
@@ -110,6 +111,7 @@ class AiProvider(context:Context) {
 6) Не меняй задним числом масштаб, силу или результат уже описанного события. Последствия — разрушения, пожары, погибшие, раненые, паника, реакция NPC и недоступность мест — сохраняются в последующих сценах.
 7) Различай намерение, попытку и результат. «Я вызываю метеоритный дождь» — намерение, а не факт. Проверь наличие способности, знаний, энергии, условий и соответствующего масштаба силы. Если их нет, действие не происходит; опиши провал или уточни способ.
 8) Не выдавай игроку несуществующие знания и не придумывай факты о мире. Если контекст не подтверждает предмет, способность или событие, считай это неизвестным, а не существующим.
+9) Для перемещения используй только точный ID из списка прямых выходов текущей локации. Указывай не более одного такого перехода за ход. Не придумывай ID, не используй название вместо ID и не телепортируйся; если игрок не перемещается или путь не указан в прямых выходах, locationId должен быть null.
 
 Игрок может влиять на мир, но не переписывать его произвольным текстом. NPC имеют собственные мотивы, знания, ограничения и память. Проверяй непротиворечивость с хроникой, инвентарём, картой, характеристиками и текущей сценой. Не делай каждое действие успешным автоматически. Не повторяй запрос игрока. Пиши атмосферно, от второго лица, на русском, продолжая текущую сцену. Если критически не хватает данных — задай уточняющий вопрос. Никогда не заявляй об изменении числовых характеристик, инвентаря, денег или заданий, если соответствующее изменение не передано в структурированных полях и не прошло проверку движка. Верни ТОЛЬКО один JSON-объект без Markdown и без текста до/после:
 {"narrative":"Сцена от второго лица","outcome":"success|partial|failure|clarification","clarification":null,"playerHealthDelta":0,"enemyHealthDelta":0,"locationId":null,"goldDelta":0,"inventory":[],"npcRelations":[],"npcConditions":[],"questChanges":[],"worldFacts":[],"memoryNotes":[]}
@@ -237,3 +239,8 @@ internal fun formatProviderHttpError(status: Int, body: String, retryAfter: Stri
         else -> "Провайдер вернул HTTP $status: $message"
     }.take(1000)
 }
+
+ 
+/** Formats only the current location's verified, directly connected exits for the AI context. */
+internal fun formatReachableExits(exits: List<String>, locationNames: Map<String, String>): String =
+    exits.mapNotNull { id -> locationNames[id]?.let { "$id — $it" } }.joinToString("; ")
