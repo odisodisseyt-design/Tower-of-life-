@@ -1,4 +1,4 @@
-name: Aithena Android NDK spike
+name: Aithena Android NDK runtime spike
 
 on:
   push:
@@ -6,6 +6,9 @@ on:
       - experiment/aithena-android-spike
     paths:
       - "android-spike/**"
+      - "app/build.gradle.kts"
+      - "app/src/main/java/com/tower/aithena/**"
+      - "app/src/androidTest/**"
       - ".github/workflows/aithena-android-spike.yml"
   workflow_dispatch:
 
@@ -13,11 +16,22 @@ permissions:
   contents: read
 
 jobs:
-  build-arm64:
+  android-runtime:
     runs-on: ubuntu-24.04
     steps:
       - name: Checkout Tower of Life
         uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v4
@@ -39,28 +53,65 @@ jobs:
           cmake --build build-aithena-host --parallel 2
           ctest --test-dir build-aithena-host --output-on-failure
 
-      - name: Configure Android arm64-v8a
+      - name: Build Aithena JNI libraries for Android ABIs
+        shell: bash
         run: |
-          cmake -S android-spike -B build-aithena-android \
-            -DCMAKE_TOOLCHAIN_FILE="$ANDROID_HOME/ndk/27.2.12479018/build/cmake/android.toolchain.cmake" \
-            -DANDROID_ABI=arm64-v8a \
-            -DANDROID_PLATFORM=android-24 \
-            -DAITHENA_SOURCE_DIR="$GITHUB_WORKSPACE/third_party/aithena" \
-            -DCMAKE_BUILD_TYPE=Release
+          set -euo pipefail
+          for ABI in arm64-v8a x86_64; do
+            BUILD_DIR="build-aithena-${ABI}"
+            cmake -S android-spike -B "${BUILD_DIR}" \
+              -DCMAKE_TOOLCHAIN_FILE="$ANDROID_HOME/ndk/27.2.12479018/build/cmake/android.toolchain.cmake" \
+              -DANDROID_ABI="${ABI}" \
+              -DANDROID_PLATFORM=android-24 \
+              -DAITHENA_SOURCE_DIR="$GITHUB_WORKSPACE/third_party/aithena" \
+              -DCMAKE_BUILD_TYPE=Release
+            cmake --build "${BUILD_DIR}" --target aithena_android_bridge --parallel 2
 
-      - name: Build Aithena and JNI bridge
-        run: cmake --build build-aithena-android --target aithena_android_bridge --parallel 2
+            DEST="app/src/main/jniLibs/${ABI}"
+            mkdir -p "${DEST}"
+            find "${BUILD_DIR}" -type f -name '*.so' -exec cp {} "${DEST}/" \;
 
-      - name: Verify Android shared library
+            BRIDGE="${DEST}/libaithena_android_bridge.so"
+            test -f "${BRIDGE}"
+            LLVM_READelf="$ANDROID_HOME/ndk/27.2.12479018/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
+            LLVM_NM="$ANDROID_HOME/ndk/27.2.12479018/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-nm"
+            "${LLVM_READelf}" -h "${BRIDGE}" | tee "/tmp/aithena-${ABI}-elf.txt"
+            if [ "${ABI}" = "arm64-v8a" ]; then
+              grep -q "AArch64" "/tmp/aithena-${ABI}-elf.txt"
+            else
+              grep -q "X86-64" "/tmp/aithena-${ABI}-elf.txt"
+            fi
+            "${LLVM_NM}" -D "${BRIDGE}" | tee "/tmp/aithena-${ABI}-symbols.txt"
+            grep -q "Java_com_tower_aithena_AithenaNative_smokeTest" "/tmp/aithena-${ABI}-symbols.txt"
+          done
+
+      - name: Build debug app and instrumentation APK
+        run: gradle assembleDebug assembleDebugAndroidTest
+
+      - name: Enable KVM
         run: |
-          LIBRARY="$(find build-aithena-android -type f -name libaithena_android_bridge.so -print -quit)"
-          test -n "$LIBRARY"
-          "$ANDROID_HOME/ndk/27.2.12479018/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf" -h "$LIBRARY" | tee /tmp/aithena-elf.txt
-          grep -q "AArch64" /tmp/aithena-elf.txt
-          LLVM_NM="$ANDROID_HOME/ndk/27.2.12479018/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-nm"
-          "$LLVM_NM" -D "$LIBRARY" | tee /tmp/aithena-symbols.txt
-          grep -q "Java_com_tower_aithena_AithenaNative_createWorld" /tmp/aithena-symbols.txt
-          grep -q "Java_com_tower_aithena_AithenaNative_createNpc" /tmp/aithena-symbols.txt
-          grep -q "Java_com_tower_aithena_AithenaNative_updateWorld" /tmp/aithena-symbols.txt
-          grep -q "Java_com_tower_aithena_AithenaNative_destroyWorld" /tmp/aithena-symbols.txt
-          grep -q "Java_com_tower_aithena_AithenaNative_smokeTest" /tmp/aithena-symbols.txt
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Run Aithena on Android emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: true
+          script: gradle connectedDebugAndroidTest
+
+      - name: Upload instrumentation results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: aithena-android-runtime-results
+          path: |
+            app/build/outputs/androidTest-results/connected/**
+            app/build/reports/androidTests/connected/**
+          if-no-files-found: warn
+          retention-days: 14
