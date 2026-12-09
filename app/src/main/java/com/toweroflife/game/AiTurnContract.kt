@@ -159,7 +159,8 @@ object AiTurnValidator {
                     GameAction.Pickup("loot")
                 proposal.goldDelta > 0 ->
                     GameAction.Sell(change.itemId, -change.quantityDelta)
-                proposal.playerHealthDelta > 0 ->
+                proposal.playerHealthDelta > 0 ||
+                    actionState.inventory.firstOrNull { it.id == change.itemId }?.let { it.edible || it.healing > 0 } == true ->
                     GameAction.Use(change.itemId)
                 else ->
                     return AiProposalResult.Rejected("Предмет нельзя удалить без подтверждённой продажи или использования.")
