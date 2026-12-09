@@ -368,4 +368,35 @@ class AiTurnValidatorTest {
         assertEquals(1, original.inventory.single().quantity)
     }
 
+    @Test fun aiSaleUsesTheEngineAndPaysTheEnginePrice() {
+        val rope = WorldSeed.marketItems.first { it.id == "rope" }
+        val original = GameState(
+            player = Player(locationId = "market_square", gold = 0),
+            inventory = listOf(rope)
+        )
+        val result = AiTurnValidator.apply(original, AiTurnProposal(
+            goldDelta = rope.value / 2,
+            inventory = listOf(AiInventoryDelta("rope", -1))
+        ))
+        assertTrue(result is AiProposalResult.Accepted)
+        val updated = (result as AiProposalResult.Accepted).state
+        assertEquals(rope.value / 2, updated.player.gold)
+        assertTrue(updated.inventory.isEmpty())
+    }
+
+    @Test fun aiFoodConsumptionUsesTheEngineAndUpdatesNeeds() {
+        val sandwich = WorldSeed.outsideMarketItems.first { it.id == "sandwich" }
+        val original = GameState(
+            player = Player(locationId = "earth_street", hunger = 80),
+            inventory = listOf(sandwich)
+        )
+        val result = AiTurnValidator.apply(original, AiTurnProposal(
+            inventory = listOf(AiInventoryDelta("sandwich", -1))
+        ))
+        assertTrue(result is AiProposalResult.Accepted)
+        val updated = (result as AiProposalResult.Accepted).state
+        assertEquals(45, updated.player.hunger)
+        assertTrue(updated.inventory.isEmpty())
+    }
+
 }
