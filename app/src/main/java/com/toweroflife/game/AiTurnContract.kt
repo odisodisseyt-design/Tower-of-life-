@@ -162,18 +162,14 @@ object AiTurnValidator {
             return AiProposalResult.Rejected("Изменение золота должно подтверждаться покупкой или продажей.")
 
         baseState = actionState
-        var npcs = baseState.npcs
         var flags = baseState.flags
-
         for (change in proposal.npcRelations) {
-            if (change.delta !in -10..10) return AiProposalResult.Rejected("Недопустимое изменение отношения NPC.")
-            val npc = npcs.firstOrNull { it.id == change.npcId }
-                ?: return AiProposalResult.Rejected("Неизвестный NPC.")
-            if (npc.locationId != baseState.player.locationId)
-                return AiProposalResult.Rejected("Нельзя менять отношение с персонажем, которого нет рядом.")
-            if (npc.status == "dead" || npc.status == "unconscious")
-                return AiProposalResult.Rejected("Этот персонаж сейчас не может взаимодействовать.")
-            npcs = npcs.map { if (it.id == change.npcId) it.copy(relation = (it.relation + change.delta).coerceIn(-100, 100)) else it }
+            if (change.delta !in -10..10 || change.delta == 0)
+                return AiProposalResult.Rejected("Недопустимое изменение отношения NPC.")
+            val relationResult = GameEngine.perform(baseState, GameAction.AdjustRelation(change.npcId, change.delta))
+            if (!relationResult.success)
+                return AiProposalResult.Rejected("Социальное взаимодействие отклонено движком: " + relationResult.message)
+            baseState = relationResult.state
         }
 
         // NPC condition changes are reserved for deterministic world mechanics.
@@ -197,7 +193,7 @@ object AiTurnValidator {
             JournalEntry("memory_" + now + "_" + index, "Заметка ИИ · требует подтверждения", note, now)
         }
         val updated = baseState.copy(
-            npcs = npcs, flags = flags,
+            flags = flags,
             discovered = (baseState.discovered + listOfNotNull(proposal.locationId)).distinct(),
             journal = (journal + memoryEntries).takeLast(300),
             turn = if (baseState.turn > state.turn) baseState.turn else baseState.turn + 1
