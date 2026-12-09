@@ -46,7 +46,7 @@ object AiTurnValidator {
         if (proposal.outcome in setOf("failure", "clarification") &&
             (proposal.playerHealthDelta != 0 || proposal.enemyHealthDelta != 0 ||
              proposal.locationId != null || proposal.goldDelta != 0 || proposal.inventory.isNotEmpty() ||
-             proposal.npcRelations.isNotEmpty() || proposal.npcConditions.isNotEmpty() || proposal.questChanges.isNotEmpty() || proposal.worldFacts.isNotEmpty()))
+             proposal.npcRelations.isNotEmpty() || proposal.npcConditions.isNotEmpty() || proposal.questChanges.isNotEmpty() || proposal.worldFacts.isNotEmpty() || proposal.memoryNotes.isNotEmpty()))
             return AiProposalResult.Rejected("Неудачный или уточняющий ход не может менять состояние мира.")
         if ((proposal.clarification?.length ?: 0) > 800)
             return AiProposalResult.Rejected("Слишком длинный уточняющий вопрос.")
