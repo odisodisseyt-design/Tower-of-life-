@@ -158,7 +158,7 @@ object AiTurnValidator {
 
         if (proposal.playerHealthDelta > 0) {
             val healingAvailable = negativeInventory.sumOf { change ->
-                val item = state.inventory.firstOrNull { it.id == change.itemId }
+                val item = inventory.firstOrNull { it.id == change.itemId }
                     ?: return@sumOf 0
                 item.healing * minOf(-change.quantityDelta, item.quantity)
             }
@@ -254,8 +254,8 @@ object AiTurnValidator {
 
         val now = System.currentTimeMillis()
         val notes = proposal.memoryNotes.map { it.trim() }.filter { it.isNotEmpty() && it.length <= 300 }
-        val journal = if (proposal.narrative.isBlank()) state.journal else
-            (state.journal + JournalEntry("ai_" + java.util.UUID.randomUUID(), "Ход мастера", proposal.narrative, now)).takeLast(300)
+        val journal = if (proposal.narrative.isBlank()) baseState.journal else
+            (baseState.journal + JournalEntry("ai_" + java.util.UUID.randomUUID(), "Ход мастера", proposal.narrative, now)).takeLast(300)
         val memoryEntries = notes.mapIndexed { index, note ->
             JournalEntry("memory_" + now + "_" + index, "Память мира", note, now)
         }
