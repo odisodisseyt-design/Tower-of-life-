@@ -315,12 +315,13 @@ class AiTurnValidatorTest {
     }
 
     @Test fun aiCannotDeleteInventoryItemsWithoutUsingOrSellingThem() {
-        val bandage = WorldSeed.marketItems.first { it.id == "bandage" }
-        val original = GameState(player = Player(locationId = "ravenholm_gate"), inventory = listOf(bandage))
+        val rope = WorldSeed.marketItems.first { it.id == "rope" }
+        val original = GameState(player = Player(locationId = "ravenholm_gate"), inventory = listOf(rope))
         val result = AiTurnValidator.apply(original, AiTurnProposal(
-            inventory = listOf(AiInventoryDelta("bandage", -1))
+            inventory = listOf(AiInventoryDelta("rope", -1))
         ))
         assertTrue(result is AiProposalResult.Rejected)
+        assertEquals("rope", original.inventory.single().id)
         assertEquals(1, original.inventory.single().quantity)
     }
 
