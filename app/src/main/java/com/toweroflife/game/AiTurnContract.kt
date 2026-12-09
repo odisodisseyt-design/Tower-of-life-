@@ -124,6 +124,25 @@ object AiTurnValidator {
             }
         }
 
+        // Quest transitions are never applied by editing quest records directly.
+        // Route acceptance and completion through the same engine actions used by the UI.
+        var questState = baseState
+        for (change in proposal.questChanges) {
+            val current = questState.quests.firstOrNull { it.id == change.questId }
+                ?: return AiProposalResult.Rejected("Неизвестное задание.")
+            if (change.status == current.status) continue
+            val action = when {
+                current.status == "available" && change.status == "active" -> GameAction.AcceptQuest(change.questId)
+                current.status == "active" && change.status == "completed" -> GameAction.CompleteQuest(change.questId)
+                else -> return AiProposalResult.Rejected("Недопустимый переход статуса задания.")
+            }
+            val questResult = GameEngine.perform(questState, action)
+            if (!questResult.success)
+                return AiProposalResult.Rejected("Изменение задания отклонено движком: " + questResult.message)
+            questState = questResult.state
+        }
+        baseState = questState
+
         var player = baseState.player
         var inventory = baseState.inventory
         var npcs = baseState.npcs
@@ -207,40 +226,6 @@ object AiTurnValidator {
 
         // NPC condition changes are reserved for deterministic world mechanics.
 
-        var questRewardGold = 0
-        var questRewardExperience = 0
-        for (change in proposal.questChanges) {
-            if (change.status !in setOf("available", "active", "completed", "failed"))
-                return AiProposalResult.Rejected("Недопустимый статус задания.")
-            if (quests.none { it.id == change.questId }) return AiProposalResult.Rejected("Неизвестное задание.")
-            val old = quests.first { it.id == change.questId }
-            val allowed = when (old.status) {
-                "available" -> setOf("available", "active")
-                "active" -> setOf("active", "completed", "failed")
-                else -> setOf(old.status)
-            }
-            if (change.status !in allowed) return AiProposalResult.Rejected("Недопустимый переход статуса задания.")
-            if (change.status == "completed" && old.status != "completed") {
-                val giver = npcs.firstOrNull { it.id == old.giverId }
-                val ready = when (old.objective) {
-                    "cart" -> flags.any { it.key == "cart_clue" && it.value == "1" } && flags.any { it.key == "beast_defeated" && it.value == "1" }
-                    "beast" -> flags.any { it.key == "beast_defeated" && it.value == "1" }
-                    "herbs" -> flags.any { it.key == "herbs" && it.value == "1" }
-                    else -> false
-                }
-                if (giver == null || giver.locationId != player.locationId || giver.status == "dead" || !ready)
-                    return AiProposalResult.Rejected("Условия завершения задания не подтверждены.")
-                questRewardGold += old.rewardGold
-                questRewardExperience += old.rewardExp
-            }
-            quests = quests.map { if (it.id == change.questId) it.copy(status = change.status) else it }
-        }
-        if (questRewardGold > 0 || questRewardExperience > 0) {
-            player = levelUp(player.copy(
-                gold = player.gold + questRewardGold,
-                experience = player.experience + questRewardExperience
-            ))
-        }
 
         for (fact in proposal.worldFacts) {
             if (!fact.key.matches(Regex("ai_[a-zA-Z0-9_.-]{1,60}")) || fact.value.length > 300)
