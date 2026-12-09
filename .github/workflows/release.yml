@@ -2,24 +2,26 @@ name: Publish Android release
 
 on:
   push:
+    branches:
+      - roadmap/immersive-gameplay-foundation
     tags:
       - "v*"
-    branches:
-      - main
-    paths:
-      - ".github/workflows/release.yml"
   workflow_dispatch:
     inputs:
       tag:
-        description: "Release tag to publish (for example v0.2.0)"
+        description: "Release tag to publish (for example v0.5.5)"
         required: true
-        default: "v0.3.1"
+        default: "v0.5.5"
 
 permissions:
   contents: write
 
 jobs:
   release:
+    if: >-
+      github.event_name != 'push' ||
+      startsWith(github.ref, 'refs/tags/') ||
+      github.event.head_commit.message == 'Release v0.5.5'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -42,7 +44,7 @@ jobs:
       - name: Run Android lint
         run: gradle lintDebug
 
-      - name: Build APK
+      - name: Build installable debug APK
         run: gradle assembleDebug
 
       - name: Select release tag
@@ -51,18 +53,28 @@ jobs:
         run: |
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
             echo "tag=${{ inputs.tag }}" >> "$GITHUB_OUTPUT"
-          elif [ "${{ github.ref_type }}" = "branch" ]; then
-            echo "tag=v0.3.1" >> "$GITHUB_OUTPUT"
-          else
+          elif [[ "${GITHUB_REF}" == refs/tags/* ]]; then
             echo "tag=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
+          else
+            echo "tag=v0.5.5" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Publish GitHub Release with APK
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.release.outputs.tag }}
-          target_commitish: main
+          target_commitish: ${{ github.sha }}
           name: Башня жизни ${{ steps.release.outputs.tag }}
           generate_release_notes: true
+          body: |
+            **Тестовая версия ${{ steps.release.outputs.tag }}.**
+
+            - Расширен внешний мир: транспорт к Башне, временное ограничение входа по городскому событию и магазин с реальными запасами товаров.
+            - NPC внешнего мира получили независимые распорядки и движение по связанным маршрутам.
+            - Добавлена общая GOAP-симуляция NPC с потребностями, целями и сохранением текущих планов между игровыми тиками.
+            - Исправлены и покрыты тестами последствия событий, запасы магазина, расписания и маршруты NPC.
+
+            APK собран с временной debug-подписью GitHub Actions.
+            Android не установит его поверх APK с другой подписью. Перед обновлением экспортируйте сохранение, удалите предыдущую версию, установите этот APK и импортируйте сохранение.
           files: app/build/outputs/apk/debug/app-debug.apk
           fail_on_unmatched_files: true
