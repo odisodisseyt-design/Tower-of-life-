@@ -63,6 +63,28 @@ fun GameShell(storage:GameStorage,initial:GameState,export:(String)->Unit,openUr
  var aiStreamingText by remember { mutableStateOf("") }
  var followJournal by remember { mutableStateOf(true) }
  val journalScrollState=rememberScrollState()
+ var autoScrolling by remember { mutableStateOf(false) }
+ var showLatestButton by remember { mutableStateOf(false) }
+ LaunchedEffect(journalScrollState) {
+  snapshotFlow { Triple(journalScrollState.isScrollInProgress,journalScrollState.value,journalScrollState.maxValue) }.collect { (scrolling,value,maxValue) ->
+   if(scrolling && !autoScrolling) {
+    val atBottom=maxValue-value<=96
+    followJournal=atBottom
+    showLatestButton=!atBottom
+   } else if(!scrolling && maxValue-value<=96) {
+    followJournal=true
+    showLatestButton=false
+   }
+  }
+ }
+ LaunchedEffect(aiStreamingText,state.journal.size,tab) {
+  if(tab=="home" && followJournal) {
+   withFrameNanos { }
+   autoScrolling=true
+   try { journalScrollState.animateScrollTo(journalScrollState.maxValue) }
+   finally { autoScrolling=false }
+  }
+ }
  var aiNarrationError by remember { mutableStateOf("") }
  var activeConversationNpcId by remember { mutableStateOf<String?>(null) }
  var conversationHistory by remember { mutableStateOf<List<String>>(emptyList()) }
@@ -347,7 +369,18 @@ fun GameShell(storage:GameStorage,initial:GameState,export:(String)->Unit,openUr
        }
        HorizontalDivider(color=Color(0xFF34413F))
       }
-      if(aiNarrating) Text("✧  Повествование продолжается…",color=Color(0xFFD9BD8F),fontSize=11.sp,modifier=Modifier.padding(vertical=8.dp))
+      if(aiStreamingText.isNotBlank()) {
+       Column(Modifier.fillMaxWidth().padding(vertical=10.dp).background(Color(0xFF182A27),RoundedCornerShape(14.dp)).border(1.dp,Color(0x557EAA91),RoundedCornerShape(14.dp)).padding(13.dp)) {
+        Text(if(activeConversationNpcId!=null) "СОБЕСЕДНИК ОТВЕЧАЕТ" else "МАСТЕР РАССКАЗЫВАЕТ",color=Color(0xFFD9BD8F),fontSize=9.sp,letterSpacing=1.4.sp,fontWeight=FontWeight.Bold)
+        Text(aiStreamingText,color=Color(0xFFE6E2D9),fontSize=14.sp,lineHeight=22.sp,modifier=Modifier.padding(top=6.dp))
+        if(aiNarrating) Text("Печатает…",color=Color(0xFF9EADBE),fontSize=10.sp,modifier=Modifier.padding(top=5.dp))
+       }
+      } else if(aiNarrating) Text("✧  Мастер готовит ответ…",color=Color(0xFFD9BD8F),fontSize=11.sp,modifier=Modifier.padding(vertical=8.dp))
+      if(showLatestButton) TextButton(onClick={
+       followJournal=true
+       showLatestButton=false
+       coroutineScope.launch { journalScrollState.animateScrollTo(journalScrollState.maxValue) }
+      }) { Text("К ПОСЛЕДНЕМУ СООБЩЕНИЮ",color=Color(0xFFE2BD78),fontSize=10.sp) }
       if(aiNarrationError.isNotBlank()) Text(aiNarrationError,color=Color(0xFFE0A18E),fontSize=10.sp,lineHeight=14.sp,modifier=Modifier.padding(vertical=6.dp))
       if(activeConversationNpcId!=null) {
        Text("СОБЕСЕДНИК: "+(state.npcs.firstOrNull{it.id==activeConversationNpcId}?.name?:"NPC"),color=Color(0xFFD9BD8F),fontSize=10.sp,letterSpacing=1.sp)
