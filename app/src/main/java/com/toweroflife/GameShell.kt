@@ -87,7 +87,7 @@ fun GameShell(storage:GameStorage,initial:GameState,export:(String)->Unit,openUr
   if(tab=="home" && followJournal) {
    withFrameNanos { }
    autoScrolling=true
-   try { journalScrollState.animateScrollTo(journalScrollState.maxValue) }
+   try { journalScrollState.scrollTo(journalScrollState.maxValue) }
    finally { autoScrolling=false }
   }
  }
