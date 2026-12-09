@@ -5,6 +5,18 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class AiProviderStreamingTest {
+    @Test fun providesExactIdsForOnlyDirectlyReachableLocations() {
+        val exits = formatReachableExits(
+            listOf("ravenholm_gate", "market_square", "missing_location"),
+            mapOf("ravenholm_gate" to "Ворота Равенхольма", "market_square" to "Рыночная площадь")
+        )
+        assertEquals("ravenholm_gate — Ворота Равенхольма; market_square — Рыночная площадь", exits)
+    }
+
+    @Test fun doesNotInventReachableExitsWhenNoneAreKnown() {
+        assertEquals("", formatReachableExits(emptyList(), mapOf("ravenholm_gate" to "Ворота")))
+    }
+
     @Test fun exposesNarrativeBeforeTheJsonResponseIsComplete() {
         val partial = """{"narrative":"Ты подходишь к воротам"""
         assertEquals("Ты подходишь к воротам", extractNarrativePrefix(partial))
