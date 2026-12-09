@@ -65,6 +65,12 @@ fun GameShell(storage:GameStorage,initial:GameState,export:(String)->Unit,openUr
  val journalScrollState=rememberScrollState()
  var autoScrolling by remember { mutableStateOf(false) }
  var showLatestButton by remember { mutableStateOf(false) }
+ var aiNarrationError by remember { mutableStateOf("") }
+ var activeConversationNpcId by remember { mutableStateOf<String?>(null) }
+ var conversationHistory by remember { mutableStateOf<List<String>>(emptyList()) }
+ var aiStatus by remember { mutableStateOf("ИИ — мастер игры. Без подключённого ИИ игровой ход недоступен.") }
+ var saveId by remember { mutableStateOf(initial.saveId) }
+ var tab by remember { mutableStateOf(if(state.flags.any{it.key=="character_created"})"home" else "create") }
  LaunchedEffect(journalScrollState) {
   snapshotFlow { Triple(journalScrollState.isScrollInProgress,journalScrollState.value,journalScrollState.maxValue) }.collect { (scrolling,value,maxValue) ->
    if(scrolling && !autoScrolling) {
@@ -85,12 +91,6 @@ fun GameShell(storage:GameStorage,initial:GameState,export:(String)->Unit,openUr
    finally { autoScrolling=false }
   }
  }
- var aiNarrationError by remember { mutableStateOf("") }
- var activeConversationNpcId by remember { mutableStateOf<String?>(null) }
- var conversationHistory by remember { mutableStateOf<List<String>>(emptyList()) }
- var aiStatus by remember { mutableStateOf("ИИ — мастер игры. Без подключённого ИИ игровой ход недоступен.") }
- var saveId by remember { mutableStateOf(initial.saveId) }
- var tab by remember { mutableStateOf(if(state.flags.any{it.key=="character_created"})"home" else "create") }
  var notice by remember { mutableStateOf("Твой путь только начинается.") }
  var command by remember { mutableStateOf("") }
  val importLauncher=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
