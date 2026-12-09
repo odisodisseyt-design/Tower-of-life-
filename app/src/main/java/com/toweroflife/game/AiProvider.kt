@@ -101,7 +101,7 @@ class AiProvider(context:Context) {
    append("\nТекущая локация ID: ").append(place?.id ?: state.player.locationId)
    append("\nПрямые выходы (перемещаться можно только в эти соседние локации; формат ID — название): ").append(formatReachableExits(place?.exits.orEmpty(), state.locations.associate { it.id to it.name }))
    append("\nПоследняя хроника мира:\\n")
-   append(state.journal.takeLast(35).joinToString("\\n") { "[" + it.title + "] " + it.text }.take(12000))
+   append(selectJournalContext(state.journal, speaker?.name).joinToString("\\n") { "[" + it.title + "] " + it.text }.take(16000))
    speaker?.let {
     append("\nСобеседник: ").append(it.name).append(", роль: ").append(it.role)
     append(". Описание: ").append(it.description)
@@ -261,3 +261,17 @@ internal fun formatProviderHttpError(status: Int, body: String, retryAfter: Stri
 /** Formats only the current location's verified, directly connected exits for the AI context. */
 internal fun formatReachableExits(exits: List<String>, locationNames: Map<String, String>): String =
     exits.mapNotNull { id -> locationNames[id]?.let { "$id — $it" } }.joinToString("; ")
+
+/** Keeps recent world events and older personal dialogue history available to each NPC. */
+internal fun selectJournalContext(
+    journal: List<JournalEntry>,
+    speakerName: String?,
+    recentLimit: Int = 35,
+    personalLimit: Int = 12
+): List<JournalEntry> {
+    val recent = journal.takeLast(recentLimit)
+    if (speakerName.isNullOrBlank() || personalLimit <= 0) return recent
+    val personal = journal.filter { it.title.contains(speakerName, ignoreCase = true) }.takeLast(personalLimit)
+    val selectedIds = (recent + personal).map { it.id }.toSet()
+    return journal.filter { it.id in selectedIds }
+}
