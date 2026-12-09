@@ -314,4 +314,57 @@ class AiTurnValidatorTest {
         assertEquals("active", original.quests.first { it.id == "cart" }.status)
     }
 
+    @Test fun aiCannotDeleteInventoryItemsWithoutUsingOrSellingThem() {
+        val bandage = WorldSeed.marketItems.first { it.id == "bandage" }
+        val original = GameState(player = Player(locationId = "ravenholm_gate"), inventory = listOf(bandage))
+        val result = AiTurnValidator.apply(original, AiTurnProposal(
+            inventory = listOf(AiInventoryDelta("bandage", -1))
+        ))
+        assertTrue(result is AiProposalResult.Rejected)
+        assertEquals(1, original.inventory.single().quantity)
+    }
+
+    @Test fun aiCannotBuyItemsOutsideARealShop() {
+        val original = GameState(player = Player(locationId = "road_ravenholm", gold = 100))
+        val result = AiTurnValidator.apply(original, AiTurnProposal(
+            inventory = listOf(AiInventoryDelta("bandage", 1)),
+            goldDelta = -8
+        ))
+        assertTrue(result is AiProposalResult.Rejected)
+        assertEquals(100, original.player.gold)
+        assertTrue(original.inventory.isEmpty())
+    }
+
+    @Test fun aiCanOnlyCollectHerbsWhenTheEngineConfirmsThePickup() {
+        val original = GameState(player = Player(locationId = "forest_edge"))
+        val result = AiTurnValidator.apply(original, AiTurnProposal(
+            inventory = listOf(AiInventoryDelta("moon_mint", 3))
+        ))
+        assertTrue(result is AiProposalResult.Accepted)
+        val updated = (result as AiProposalResult.Accepted).state
+        assertEquals(3, updated.inventory.single { it.id == "moon_mint" }.quantity)
+        assertTrue(updated.flags.any { it.key == "herbs" })
+    }
+
+    @Test fun aiCannotClaimLootBeforeTheEngineMarksItAvailable() {
+        val original = GameState(player = Player(locationId = "forest_edge"))
+        val result = AiTurnValidator.apply(original, AiTurnProposal(
+            inventory = listOf(AiInventoryDelta("claw_fragment", 1))
+        ))
+        assertTrue(result is AiProposalResult.Rejected)
+        assertTrue(original.inventory.isEmpty())
+    }
+
+    @Test fun healingMustMatchTheActualEngineUseResult() {
+        val bandage = WorldSeed.marketItems.first { it.id == "bandage" }
+        val original = GameState(player = Player(health = 40), inventory = listOf(bandage))
+        val result = AiTurnValidator.apply(original, AiTurnProposal(
+            playerHealthDelta = 60,
+            inventory = listOf(AiInventoryDelta("bandage", -1))
+        ))
+        assertTrue(result is AiProposalResult.Rejected)
+        assertEquals(40, original.player.health)
+        assertEquals(1, original.inventory.single().quantity)
+    }
+
 }
