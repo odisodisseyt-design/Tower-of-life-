@@ -101,6 +101,7 @@ class AiTurnValidatorTest {
         )
         assertTrue(result is AiProposalResult.Accepted)
         assertEquals(5, (result as AiProposalResult.Accepted).state.npcs.first { it.id == "marek" }.relation)
+        assertTrue(result.state.journal.any { it.title == "Социальное взаимодействие: Марек" })
     }
 
     @Test fun aiCannotChangeNpcRelationWhileMoving() {
@@ -419,6 +420,20 @@ class AiTurnValidatorTest {
             ))
             assertTrue(result is AiProposalResult.Rejected)
             assertTrue(original.journal.isEmpty())
+        }
+    }
+
+    @Test fun aiCannotApplyZeroOrOversizedRelationChanges() {
+        for (delta in listOf(0, 11, -11)) {
+            val result = AiTurnValidator.apply(
+                GameState(player = Player(locationId = "ravenholm_gate")),
+                AiTurnProposal(
+                    narrative = "Ты пытаешься убедить Марека.",
+                    outcome = "success",
+                    npcRelations = listOf(AiNpcRelationDelta("marek", delta))
+                )
+            )
+            assertTrue(result is AiProposalResult.Rejected)
         }
     }
 
